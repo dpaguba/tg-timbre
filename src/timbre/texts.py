@@ -87,8 +87,8 @@ PROFILE: dict[str, dict[str, str]] = {
         "description": (
             "🎙 Send or forward me a voice message, a video note, an audio file or a video, "
             "and I'll reply with the text.\n\n"
-            "🌐 I recognise the language myself. If you mix languages in one message, "
-            "each part comes out in the language it was spoken in.\n\n"
+            "🌐 I recognise the language myself. If you mix languages, pick them in /settings, "
+            "and each part will come out in the language it was spoken in.\n\n"
             "⚙️ In /settings: languages, model, file format for long transcripts, timestamps.\n\n"
             "👥 In a group, reply to a voice message with /text, "
             "or turn on automatic mode in the group's /settings.\n\n"
@@ -99,8 +99,8 @@ PROFILE: dict[str, dict[str, str]] = {
         "short_description": "🎙 Перетворює голосові, кружечки, аудіо й відео на текст. Працює і в групах.",
         "description": (
             "🎙 Надішли або перешли мені голосове, кружечок, аудіо чи відео, і я відповім текстом.\n\n"
-            "🌐 Мову визначаю сам. Якщо в одному повідомленні кілька мов, "
-            "кожну частину запишу тією мовою, якою її сказали.\n\n"
+            "🌐 Мову визначаю сам. Якщо мішаєш кілька мов, вибери їх у /settings, "
+            "і кожну частину я запишу тією мовою, якою її сказали.\n\n"
             "⚙️ У /settings: мови, модель, формат файлу для довгих розшифровок, таймкоди.\n\n"
             "👥 У групі відповідай на голосове командою /text "
             "або ввімкни автоматичний режим у /settings групи.\n\n"
