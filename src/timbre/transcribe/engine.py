@@ -1,4 +1,3 @@
-import threading
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -22,7 +21,6 @@ class WhisperEngine:
         self._load = load
         self._keep = keep
         self._models: OrderedDict[str, Any] = OrderedDict()
-        self._lock = threading.Lock()
 
     def transcribe(self, path: Path, model: str, languages: Sequence[str]) -> Transcript:
         language, multilingual = language_mode(languages)
@@ -43,14 +41,13 @@ class WhisperEngine:
         )
 
     def _model(self, name: str) -> Any:
-        with self._lock:
-            if name in self._models:
-                self._models.move_to_end(name)
-            else:
-                while len(self._models) >= self._keep:
-                    self._models.popitem(last=False)
-                self._models[name] = self._load(name)
-            return self._models[name]
+        if name in self._models:
+            self._models.move_to_end(name)
+        else:
+            while len(self._models) >= self._keep:
+                self._models.popitem(last=False)
+            self._models[name] = self._load(name)
+        return self._models[name]
 
 
 def whisper_loader(
