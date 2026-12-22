@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from aiogram import Bot
-from aiogram.exceptions import AiogramError, TelegramBadRequest, TelegramRetryAfter
+from aiogram.exceptions import AiogramError, TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.types import FSInputFile, ReactionTypeEmoji, ReplyParameters
 
 from timbre.chat.limits import MAX_MESSAGE
@@ -22,12 +22,15 @@ DONE = "\U0001f44d"
 FAILED = "\U0001f937"
 
 
-async def react(bot: Bot, chat_id: int, message_id: int, emoji: str | None) -> None:
+async def react(bot: Bot, chat_id: int, message_id: int, emoji: str | None) -> bool:
     reaction = [ReactionTypeEmoji(emoji=emoji)] if emoji else []
     try:
         await bot.set_message_reaction(chat_id=chat_id, message_id=message_id, reaction=reaction)
+    except TelegramForbiddenError:
+        return False
     except AiogramError as error:
         log.warning("reaction refused in chat %s: %s", chat_id, error)
+    return True
 
 
 async def reply_transcript(bot: Bot, job: Job, transcript: Transcript, folder: Path) -> None:

@@ -262,6 +262,19 @@ async def test_failed_error_reply_still_finishes_the_job(database):
     assert bot.emojis == [WORKING, FAILED]
 
 
+async def test_job_for_a_chat_that_blocked_the_bot_ends_quietly(database):
+    error = TelegramForbiddenError(SendMessage(chat_id=1, text="x"), "Forbidden: bot was blocked by the user")
+    worker, bot, engine, store = make_worker(database, bot=FakeBot(reaction_errors=every_reaction(error)))
+    job = await store.add(make_job())
+
+    await worker.process(job)
+
+    assert bot.emojis == [WORKING]
+    assert bot.messages == []
+    assert engine.calls == []
+    assert await store.pending() == []
+
+
 async def test_deleted_recording_in_a_group_ends_the_job_quietly(database):
     error = TelegramBadRequest(
         SendMessage(chat_id=1, text="x"), "Bad Request: message to be replied not found"

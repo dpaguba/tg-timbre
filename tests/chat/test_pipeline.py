@@ -1,7 +1,7 @@
 import logging
 
 import pytest
-from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.methods import GetFile, SendMessage, SetMessageReaction
 
 from tests.fakes import FakeBot, FakeEngine, every_reaction, make_job, make_transcript
@@ -94,6 +94,25 @@ async def test_a_refused_working_mark_does_not_stop_the_transcript(tmp_path):
 
     assert await pipeline.handle(make_job()) == Sent()
     assert [sent["text"] for sent in bot.messages] == ["hello there"]
+
+
+def kicked_error():
+    return TelegramForbiddenError(
+        SetMessageReaction(chat_id=1, message_id=1), "Forbidden: bot was kicked from the group chat"
+    )
+
+
+async def test_chat_the_bot_cannot_reach_is_gone_before_the_download(tmp_path, caplog):
+    pipeline, bot, engine = make_pipeline(tmp_path, bot=FakeBot(reaction_errors={WORKING: kicked_error()}))
+
+    with caplog.at_level(logging.INFO, logger="timbre"):
+        assert await pipeline.handle(make_job(private=False)) == Gone()
+
+    assert bot.downloads == []
+    assert engine.calls == []
+    [record] = caplog.records
+    assert record.levelno == logging.INFO
+    assert "chat=100 message=7" in record.getMessage()
 
 
 async def test_deleted_recording_in_a_group_is_gone_with_one_log_line(tmp_path, caplog):

@@ -1,8 +1,13 @@
 import logging
 
 import pytest
-from aiogram.exceptions import ClientDecodeError, TelegramRetryAfter
-from aiogram.methods import SendMessage
+from aiogram.exceptions import (
+    ClientDecodeError,
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramRetryAfter,
+)
+from aiogram.methods import SendMessage, SetMessageReaction
 
 from tests.fakes import FakeBot, every_reaction, make_job, make_transcript
 from timbre.chat.outgoing import react, reply_transcript
@@ -18,6 +23,28 @@ async def test_a_reaction_answered_with_a_gateway_page_is_only_logged(caplog):
         await react(bot, 100, 7, "\U0001f44d")
 
     assert "reaction refused in chat 100" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("error", "reachable"),
+    [
+        (None, True),
+        (
+            TelegramBadRequest(SetMessageReaction(chat_id=1, message_id=1), "Bad Request: REACTION_INVALID"),
+            True,
+        ),
+        (ClientDecodeError("Failed to decode object", ValueError("not json"), "<html>502</html>"), True),
+        (
+            TelegramForbiddenError(SetMessageReaction(chat_id=1, message_id=1), "Forbidden: bot was blocked"),
+            False,
+        ),
+    ],
+    ids=["set", "refused", "gateway", "blocked"],
+)
+async def test_reaction_tells_whether_the_chat_can_still_be_reached(error, reachable):
+    bot = FakeBot(reaction_errors=every_reaction(error) if error else None)
+
+    assert await react(bot, 100, 7, "\u270d") is reachable
 
 
 @pytest.mark.parametrize("private", [True, False])

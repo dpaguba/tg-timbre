@@ -35,7 +35,8 @@ class Pipeline:
         self._workdir = workdir
 
     async def handle(self, job: Job) -> Outcome:
-        await react(self._bot, job.chat_id, job.message_id, WORKING)
+        if not await react(self._bot, job.chat_id, job.message_id, WORKING):
+            return _unreachable(job)
         started = time.monotonic()
         model = pick_model(job.settings.model, self._allowed_models)
         seconds: float | None = job.duration
@@ -83,6 +84,11 @@ def _refuse_unusable(seconds: float | None) -> None:
         raise Refusal("no_audio")
     if seconds > MAX_DURATION:
         raise Refusal("too_long")
+
+
+def _unreachable(job: Job) -> Outcome:
+    log.info("chat=%s message=%s dropped: the bot can no longer write there", job.chat_id, job.message_id)
+    return Gone()
 
 
 def _failure(job: Job, error: Exception) -> Outcome:
