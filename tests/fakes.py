@@ -1,3 +1,5 @@
+import io
+import wave
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -10,6 +12,16 @@ from timbre.settings.model import ChatSettings
 from timbre.transcribe.transcript import Segment, Transcript
 
 
+def silent_wav(seconds: int = 1, rate: int = 16000) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as recording:
+        recording.setnchannels(1)
+        recording.setsampwidth(2)
+        recording.setframerate(rate)
+        recording.writeframes(bytes(2 * rate * seconds))
+    return buffer.getvalue()
+
+
 def every_reaction(error: Exception) -> dict[str, Exception]:
     return dict.fromkeys((WAITING, WORKING, DONE, FAILED), error)
 
@@ -17,7 +29,7 @@ def every_reaction(error: Exception) -> dict[str, Exception]:
 class FakeBot:
     def __init__(
         self,
-        media: bytes = b"audio",
+        media: bytes = silent_wav(),
         download_error: BaseException | None = None,
         reaction_errors: Mapping[str, Exception] | None = None,
         send_error: Exception | None = None,

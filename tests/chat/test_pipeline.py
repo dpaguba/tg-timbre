@@ -36,21 +36,35 @@ async def test_silence_is_refused_as_no_speech(tmp_path):
     assert bot.messages == []
 
 
-async def test_document_over_thirty_minutes_is_refused_after_download(tmp_path, monkeypatch):
-    monkeypatch.setattr("timbre.chat.pipeline.probe_duration", lambda path: 1801.0)
+@pytest.mark.parametrize(
+    ("kind", "duration"),
+    [("document", None), ("voice", 12), ("video", 60)],
+    ids=["document", "voice", "video"],
+)
+async def test_recording_over_thirty_minutes_is_refused_after_download(tmp_path, monkeypatch, kind, duration):
+    monkeypatch.setattr("timbre.chat.pipeline.audio_length", lambda path: 1801.0)
     pipeline, bot, engine = make_pipeline(tmp_path)
 
-    assert await pipeline.handle(make_job(kind="document", duration=None)) == Refused("too_long")
+    assert await pipeline.handle(make_job(kind=kind, duration=duration)) == Refused("too_long")
     assert len(bot.downloads) == 1
     assert engine.calls == []
 
 
-async def test_document_of_exactly_thirty_minutes_is_transcribed(tmp_path, monkeypatch):
-    monkeypatch.setattr("timbre.chat.pipeline.probe_duration", lambda path: 1800.0)
+async def test_recording_of_exactly_thirty_minutes_is_transcribed(tmp_path, monkeypatch):
+    monkeypatch.setattr("timbre.chat.pipeline.audio_length", lambda path: 1800.0)
     pipeline, _, engine = make_pipeline(tmp_path)
 
-    assert await pipeline.handle(make_job(kind="document", duration=None)) == Sent()
+    assert await pipeline.handle(make_job(duration=None)) == Sent()
     assert len(engine.calls) == 1
+
+
+@pytest.mark.parametrize("media", [b"not audio", b""], ids=["unreadable", "empty"])
+async def test_file_without_readable_sound_is_refused(tmp_path, media):
+    pipeline, bot, engine = make_pipeline(tmp_path, bot=FakeBot(media=media))
+
+    assert await pipeline.handle(make_job()) == Refused("no_audio")
+    assert bot.messages == []
+    assert engine.calls == []
 
 
 async def test_download_has_time_for_twenty_megabytes(tmp_path):
@@ -160,5 +174,5 @@ async def test_each_job_logs_one_line_without_the_transcript(tmp_path, caplog):
 
     [record] = caplog.records
     assert record.levelno == logging.INFO
-    assert record.getMessage().startswith("chat=100 model=small audio=12s spent=")
+    assert record.getMessage().startswith("chat=100 model=small audio=1s spent=")
     assert "hello" not in caplog.text

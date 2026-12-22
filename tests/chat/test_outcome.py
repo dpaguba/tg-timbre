@@ -15,7 +15,12 @@ def test_sent_transcript_gets_a_thumbs_up_and_no_text(private):
 
 @pytest.mark.parametrize(
     ("outcome", "key"),
-    [(Refused("too_long"), "too_long"), (Refused("no_speech"), "no_speech"), (Failed(), "error")],
+    [
+        (Refused("too_long"), "too_long"),
+        (Refused("no_audio"), "no_audio"),
+        (Refused("no_speech"), "no_speech"),
+        (Failed(), "error"),
+    ],
 )
 def test_private_chat_is_told_why_it_failed(outcome, key):
     assert feedback(outcome, make_job(lang="uk")) == Feedback(FAILED, text(key, "uk"))

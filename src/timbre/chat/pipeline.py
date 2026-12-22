@@ -15,7 +15,7 @@ from timbre.chat.outgoing import WORKING, is_reply_target_gone, react, reply_tra
 from timbre.jobs.job import Job
 from timbre.transcribe.engine import Engine
 from timbre.transcribe.languages import pick_model
-from timbre.transcribe.media import probe_duration
+from timbre.transcribe.media import audio_length
 from timbre.transcribe.transcript import Transcript
 
 log = logging.getLogger(__name__)
@@ -42,9 +42,8 @@ class Pipeline:
         try:
             with self._folder() as folder:
                 path = await self._download(job, folder)
-                if seconds is None:
-                    seconds = await asyncio.to_thread(probe_duration, path)
-                    _refuse_too_long(seconds)
+                seconds = await asyncio.to_thread(audio_length, path)
+                _refuse_unusable(seconds)
                 transcript = await self._transcribe(job, model, path)
                 await reply_transcript(self._bot, job, transcript, folder)
             outcome: Outcome = Sent()
@@ -79,7 +78,9 @@ class Pipeline:
         return transcript
 
 
-def _refuse_too_long(seconds: float) -> None:
+def _refuse_unusable(seconds: float | None) -> None:
+    if seconds is None:
+        raise Refusal("no_audio")
     if seconds > MAX_DURATION:
         raise Refusal("too_long")
 
