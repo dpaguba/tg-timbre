@@ -5,6 +5,20 @@ from pathlib import Path
 
 from timbre.transcribe.languages import MODELS
 
+DEVICES = ("auto", "cpu", "cuda")
+COMPUTE_TYPES = (
+    "default",
+    "auto",
+    "int8",
+    "int8_float32",
+    "int8_float16",
+    "int8_bfloat16",
+    "int16",
+    "float16",
+    "bfloat16",
+    "float32",
+)
+
 
 class ConfigError(Exception):
     pass
@@ -31,9 +45,9 @@ class Settings:
             token=token,
             data_dir=Path(env.get("DATA_DIR") or "data"),
             model_dir=env.get("MODEL_DIR") or None,
-            device=env.get("DEVICE") or "auto",
-            compute_type=env.get("COMPUTE_TYPE") or "int8",
-            cpu_threads=int(env.get("CPU_THREADS") or 0),
+            device=_one_of("DEVICE", env.get("DEVICE") or "auto", DEVICES),
+            compute_type=_one_of("COMPUTE_TYPE", env.get("COMPUTE_TYPE") or "int8", COMPUTE_TYPES),
+            cpu_threads=_thread_count(env.get("CPU_THREADS") or "0"),
             allowed_models=_allowed_models(env.get("ALLOWED_MODELS", "")),
         )
 
@@ -46,3 +60,16 @@ def _allowed_models(raw: str) -> tuple[str, ...]:
             f"ALLOWED_MODELS has unknown models: {', '.join(unknown)}. Choose from: {', '.join(MODELS)}."
         )
     return names or MODELS
+
+
+def _one_of(name: str, value: str, allowed: tuple[str, ...]) -> str:
+    if value not in allowed:
+        raise ConfigError(f"{name} must be one of {', '.join(allowed)}, got '{value}'.")
+    return value
+
+
+def _thread_count(raw: str) -> int:
+    count = raw.strip()
+    if not (count.isascii() and count.isdigit()):
+        raise ConfigError(f"CPU_THREADS must be a whole number of 0 or more, got '{raw}'.")
+    return int(count)
