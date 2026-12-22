@@ -9,7 +9,15 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 
 from timbre.chat.limits import MAX_DURATION, MAX_MESSAGE
-from timbre.chat.outgoing import FAILED, WAITING, WORKING, react, reply_file, reply_text
+from timbre.chat.outgoing import (
+    FAILED,
+    WAITING,
+    WORKING,
+    is_reply_target_gone,
+    react,
+    reply_file,
+    reply_text,
+)
 from timbre.export.files import write_file
 from timbre.export.message import as_message
 from timbre.jobs.job import Job
@@ -80,7 +88,11 @@ class Worker:
             await react(self._bot, job.chat_id, job.message_id, None)
         except Refusal as refusal:
             await self._fail(job, refusal.key)
-        except Exception:
+        except Exception as error:
+            if not job.private and is_reply_target_gone(error):
+                await self._jobs.remove(job.id)
+                log.info("chat=%s message=%s was deleted before the reply", job.chat_id, job.message_id)
+                return
             log.exception("job %s failed", job.id)
             await self._fail(job, "error")
         await self._jobs.remove(job.id)
@@ -106,7 +118,7 @@ class Worker:
             raise Refusal("no_speech")
         message = as_message(transcript, job.settings.timestamps)
         if len(message) <= MAX_MESSAGE:
-            await reply_text(self._bot, job.chat_id, job.message_id, message)
+            await reply_text(self._bot, job, message)
             return
         document = write_file(
             transcript,
@@ -116,13 +128,13 @@ class Worker:
             path.parent,
         )
         caption = text("file_caption", job.lang)
-        await reply_file(self._bot, job.chat_id, job.message_id, document, caption)
+        await reply_file(self._bot, job, document, caption)
 
     async def _fail(self, job: Job, key: str) -> None:
         await react(self._bot, job.chat_id, job.message_id, FAILED)
         if not job.private:
             return
         try:
-            await reply_text(self._bot, job.chat_id, job.message_id, text(key, job.lang))
+            await reply_text(self._bot, job, text(key, job.lang))
         except Exception:
             log.exception("job %s: could not explain the failure", job.id)

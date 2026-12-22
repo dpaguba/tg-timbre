@@ -2,8 +2,10 @@ import logging
 from pathlib import Path
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import FSInputFile, ReactionTypeEmoji, ReplyParameters
+
+from timbre.jobs.job import Job
 
 log = logging.getLogger(__name__)
 
@@ -20,15 +22,17 @@ async def react(bot: Bot, chat_id: int, message_id: int, emoji: str | None) -> N
         log.warning("reaction refused in chat %s: %s", chat_id, error)
 
 
-async def reply_text(bot: Bot, chat_id: int, message_id: int, text: str) -> None:
-    await bot.send_message(chat_id, text, reply_parameters=_reply_to(message_id))
+async def reply_text(bot: Bot, job: Job, text: str) -> None:
+    await bot.send_message(job.chat_id, text, reply_parameters=_reply_to(job))
 
 
-async def reply_file(bot: Bot, chat_id: int, message_id: int, path: Path, caption: str) -> None:
-    await bot.send_document(
-        chat_id, FSInputFile(path), caption=caption, reply_parameters=_reply_to(message_id)
-    )
+async def reply_file(bot: Bot, job: Job, path: Path, caption: str) -> None:
+    await bot.send_document(job.chat_id, FSInputFile(path), caption=caption, reply_parameters=_reply_to(job))
 
 
-def _reply_to(message_id: int) -> ReplyParameters:
-    return ReplyParameters(message_id=message_id, allow_sending_without_reply=True)
+def is_reply_target_gone(error: Exception) -> bool:
+    return isinstance(error, TelegramBadRequest) and "message to be replied not found" in error.message
+
+
+def _reply_to(job: Job) -> ReplyParameters:
+    return ReplyParameters(message_id=job.message_id, allow_sending_without_reply=job.private)

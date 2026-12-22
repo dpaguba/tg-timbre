@@ -229,6 +229,34 @@ async def test_failed_error_reply_still_finishes_the_job(tmp_path):
     assert bot.emojis == [WORKING, FAILED]
 
 
+async def test_deleted_recording_in_a_group_ends_the_job_quietly(tmp_path, caplog):
+    error = TelegramBadRequest(
+        SendMessage(chat_id=1, text="x"), "Bad Request: message to be replied not found"
+    )
+    worker, bot, _, store = make_worker(tmp_path, bot=FakeBot(send_error=error))
+    job = await store.add(make_job(private=False))
+
+    with caplog.at_level(logging.INFO, logger="timbre"):
+        await worker.process(job)
+
+    assert bot.messages == []
+    assert bot.emojis == [WORKING]
+    assert await store.pending() == []
+    [record] = caplog.records
+    assert record.levelno == logging.INFO
+    assert "chat=100" in record.getMessage()
+    assert "message=7" in record.getMessage()
+
+
+async def test_group_reply_is_not_sent_without_its_recording(tmp_path):
+    worker, bot, _, _ = make_worker(tmp_path)
+
+    await worker.process(make_job(private=False))
+
+    [sent] = bot.messages
+    assert sent["reply_parameters"].allow_sending_without_reply is False
+
+
 async def test_hidden_model_falls_back_to_first_allowed(tmp_path):
     worker, _, engine, _ = make_worker(tmp_path)
 
