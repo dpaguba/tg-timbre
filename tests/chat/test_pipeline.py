@@ -36,16 +36,12 @@ async def test_silence_is_refused_as_no_speech(tmp_path):
     assert bot.messages == []
 
 
-@pytest.mark.parametrize(
-    ("kind", "duration"),
-    [("document", None), ("voice", 12), ("video", 60)],
-    ids=["document", "voice", "video"],
-)
-async def test_recording_over_thirty_minutes_is_refused_after_download(tmp_path, monkeypatch, kind, duration):
+@pytest.mark.parametrize("duration", [None, 12, 1800], ids=["unknown", "short", "at the limit"])
+async def test_recording_over_thirty_minutes_is_refused_after_download(tmp_path, monkeypatch, duration):
     monkeypatch.setattr("timbre.chat.pipeline.audio_length", lambda path: 1801.0)
     pipeline, bot, engine = make_pipeline(tmp_path)
 
-    assert await pipeline.handle(make_job(kind=kind, duration=duration)) == Refused("too_long")
+    assert await pipeline.handle(make_job(duration=duration)) == Refused("too_long")
     assert len(bot.downloads) == 1
     assert engine.calls == []
 

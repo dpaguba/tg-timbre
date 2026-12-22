@@ -13,7 +13,6 @@ JOB = Job(
     chat_id=-100,
     message_id=7,
     file_id="voice-file",
-    kind="voice",
     duration=12,
     private=False,
     lang="uk",
@@ -23,7 +22,7 @@ JOB = Job(
 
 
 async def test_jobs_come_back_oldest_first_with_their_settings(database):
-    second = replace(JOB, message_id=8, kind="audio", duration=None, lang=None, private=True)
+    second = replace(JOB, message_id=8, duration=None, lang=None, private=True)
 
     first_added = await JobStore(database).add(JOB)
     second_added = await JobStore(database).add(second)

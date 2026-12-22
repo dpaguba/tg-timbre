@@ -84,7 +84,7 @@ async def test_automatic_mode_takes_voice_and_video_notes_only(database, kind):
     await on_group_recording(message, worker, store)
 
     [job] = worker.jobs
-    assert (job.kind, job.message_id, job.private) == (kind, 7, False)
+    assert (job.file_id, job.message_id, job.private) == ("voice-file", 7, False)
     assert message.calls == []
 
 

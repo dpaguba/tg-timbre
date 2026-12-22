@@ -7,12 +7,12 @@ from aiogram.enums import ChatType
 from aiogram.types import Document, Message
 
 from timbre.chat.limits import MAX_DURATION, MAX_FILE_BYTES
-from timbre.jobs.job import Job, MediaKind
+from timbre.jobs.job import Job
 from timbre.settings.model import ChatSettings
 
 IN_PRIVATE = F.chat.type == ChatType.PRIVATE
 IN_GROUP = F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP})
-TIMED_KINDS: tuple[MediaKind, ...] = ("voice", "video_note", "audio", "video")
+TIMED_KINDS = ("voice", "video_note", "audio", "video")
 DOCUMENT_MIME_PREFIXES = ("audio/", "video/")
 GENERIC_MIME_TYPES = ("application/octet-stream", "application/ogg")
 MEDIA_SUFFIXES = frozenset(
@@ -23,7 +23,6 @@ MEDIA_SUFFIXES = frozenset(
 @dataclass(frozen=True)
 class Media:
     file_id: str
-    kind: MediaKind
     duration: int | None
     size: int | None
 
@@ -33,10 +32,10 @@ def media_of(message: Message) -> Media | None:
         return None
     for kind in TIMED_KINDS:
         if attachment := getattr(message, kind):
-            return Media(attachment.file_id, kind, attachment.duration, attachment.file_size)
+            return Media(attachment.file_id, attachment.duration, attachment.file_size)
     document = message.document
     if document and _holds_media(document):
-        return Media(document.file_id, "document", None, document.file_size)
+        return Media(document.file_id, None, document.file_size)
     return None
 
 
@@ -69,7 +68,6 @@ def job_for(target: Message, media: Media, settings: ChatSettings, lang: str | N
         chat_id=target.chat.id,
         message_id=target.message_id,
         file_id=media.file_id,
-        kind=media.kind,
         duration=media.duration,
         private=target.chat.type == ChatType.PRIVATE,
         lang=lang,

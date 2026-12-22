@@ -107,7 +107,6 @@ def make_job(**overrides) -> Job:
         "chat_id": 100,
         "message_id": 7,
         "file_id": "voice-file",
-        "kind": "voice",
         "duration": 12,
         "private": True,
         "lang": "en",

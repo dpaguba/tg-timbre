@@ -1,11 +1,8 @@
 import json
 from dataclasses import asdict, dataclass
 from datetime import datetime
-from typing import Literal
 
 from timbre.settings.model import ChatSettings
-
-MediaKind = Literal["voice", "video_note", "audio", "video", "document"]
 
 
 @dataclass(frozen=True)
@@ -13,7 +10,6 @@ class Job:
     chat_id: int
     message_id: int
     file_id: str
-    kind: MediaKind
     duration: int | None
     private: bool
     lang: str | None
