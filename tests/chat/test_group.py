@@ -1,7 +1,7 @@
 import pytest
 
 from tests.fakes import FakeBot, FakeMessage, FakeWorker, make_document, make_media
-from timbre.chat.group import on_group_recording, on_text_command
+from timbre.chat.group import on_group_migration, on_group_recording, on_text_command
 from timbre.settings.model import ChatSettings
 from timbre.settings.store import SettingsStore
 from timbre.texts import text
@@ -95,4 +95,16 @@ async def test_automatic_mode_skips_long_voice_silently(tmp_path):
     await on_group_recording(message, worker, store)
 
     assert worker.jobs == []
+    assert message.calls == []
+
+
+async def test_supergroup_keeps_the_settings_of_the_group(tmp_path):
+    store = make_store(tmp_path)
+    settings = ChatSettings(languages=("uk",), file_format="docx", auto=True)
+    await store.save(100, settings)
+    message = FakeMessage("group", migrate_to_chat_id=-1001)
+
+    await on_group_migration(message, store)
+
+    assert await store.get(-1001) == settings
     assert message.calls == []

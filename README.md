@@ -8,7 +8,7 @@ Telegram bot that turns voice messages into text. Send or forward it a voice mes
 
 ## Settings
 
-`/settings` opens a menu of buttons. Each private chat and each group has its own settings, and anyone in a group can change the group's.
+`/settings` opens a menu of buttons. Each private chat and each group has its own settings, and anyone in a group can change the group's. They stay with the group when Telegram turns it into a supergroup.
 
 | Setting | Values | Default |
 |---|---|---|

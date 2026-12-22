@@ -116,6 +116,7 @@ class FakeMessage:
         self.video = fields.pop("video", None)
         self.document = fields.pop("document", None)
         self.animation = fields.pop("animation", None)
+        self.migrate_to_chat_id = fields.pop("migrate_to_chat_id", None)
         self.reply_to_message = fields.pop("reply_to_message", None)
         assert not fields, f"unknown message fields: {sorted(fields)}"
         self.calls: list[tuple[str, tuple, dict]] = []

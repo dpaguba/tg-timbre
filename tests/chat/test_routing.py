@@ -70,6 +70,14 @@ async def test_automatic_mode_leaves_audio_files_alone(tmp_path, field, queued):
     assert bot.sent == []
 
 
+async def test_group_migration_reaches_the_settings_copy(tmp_path):
+    message = make_message(RoutingBot(), "group", migrate_to_chat_id=-1001)
+
+    await route(tmp_path, message, auto=True)
+
+    assert await SettingsStore(tmp_path / "timbre.db").get(-1001) == ChatSettings(auto=True)
+
+
 async def test_private_audio_is_queued(tmp_path):
     _, worker = await route(tmp_path, make_message(RoutingBot(), "private", audio=AUDIO))
 

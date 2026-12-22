@@ -27,6 +27,12 @@ async def on_text_command(message: Message, bot: Bot, worker: Worker, settings_s
     await worker.submit(job_for(target, media, settings, language))
 
 
+@router.message(F.migrate_to_chat_id)
+async def on_group_migration(message: Message, settings_store: SettingsStore) -> None:
+    settings = await settings_store.get(message.chat.id)
+    await settings_store.save(message.migrate_to_chat_id, settings)
+
+
 @router.message(F.voice | F.video_note)
 async def on_group_recording(message: Message, worker: Worker, settings_store: SettingsStore) -> None:
     settings = await settings_store.get(message.chat.id)
