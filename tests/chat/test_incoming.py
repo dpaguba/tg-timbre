@@ -26,6 +26,37 @@ def test_pdf_is_not_media(mime_type):
     assert media_of(FakeMessage(document=make_document(mime_type))) is None
 
 
+@pytest.mark.parametrize("mime_type", ["application/octet-stream", "application/ogg"])
+@pytest.mark.parametrize(
+    "suffix",
+    ["m4a", "mp3", "ogg", "oga", "opus", "wav", "flac", "aac", "mp4", "mov", "webm", "mkv", "M4A"],
+)
+def test_generic_document_with_a_media_suffix_counts_as_media(mime_type, suffix):
+    document = make_document(mime_type, size=44, name=f"talk.{suffix}")
+
+    assert media_of(FakeMessage(document=document)) == Media("doc-file", "document", None, 44)
+
+
+@pytest.mark.parametrize(
+    ("mime_type", "name"),
+    [
+        ("application/octet-stream", "setup.exe"),
+        ("application/octet-stream", "mp3"),
+        ("application/octet-stream", None),
+        ("application/pdf", "talk.mp3"),
+        (None, "talk.mp3"),
+    ],
+)
+def test_other_documents_are_not_media(mime_type, name):
+    assert media_of(FakeMessage(document=make_document(mime_type, name=name))) is None
+
+
+def test_animation_with_a_media_suffix_is_not_media():
+    document = make_document("application/octet-stream", name="clip.mp4")
+
+    assert media_of(FakeMessage(animation=make_media(), document=document)) is None
+
+
 def test_animation_is_not_media():
     message = FakeMessage(animation=make_media(), document=make_document("video/mp4"))
 

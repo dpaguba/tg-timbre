@@ -125,7 +125,7 @@ src/timbre/
 
 - Recordings over 30 minutes and files over 20 MB are refused.
 - A queued or running transcription cannot be cancelled.
-- Audio and video sent as documents are recognised by their MIME type. If the length of such a file cannot be read, the 30 minute limit is not applied to it.
+- Audio and video sent as documents are recognised by their MIME type, or by the file extension when the type is generic (`application/octet-stream`, `application/ogg`). If the length of such a file cannot be read, the 30 minute limit is not applied to it.
 - In a message that mixes languages, a short Ukrainian fragment may come out as Russian.
 - Speed depends on the machine and the model. Larger models are more accurate and slower.
 - A recording that crashes the whole process (for example by running out of memory) is tried again on every start.

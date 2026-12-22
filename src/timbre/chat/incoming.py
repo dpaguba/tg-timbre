@@ -1,8 +1,9 @@
 from dataclasses import dataclass
+from pathlib import PurePath
 
 from aiogram import F
 from aiogram.enums import ChatType
-from aiogram.types import Message
+from aiogram.types import Document, Message
 
 from timbre.chat.limits import MAX_DURATION, MAX_FILE_BYTES
 from timbre.jobs.job import Job, MediaKind
@@ -12,6 +13,10 @@ IN_PRIVATE = F.chat.type == ChatType.PRIVATE
 IN_GROUP = F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP})
 TIMED_KINDS: tuple[MediaKind, ...] = ("voice", "video_note", "audio", "video")
 DOCUMENT_MIME_PREFIXES = ("audio/", "video/")
+GENERIC_MIME_TYPES = ("application/octet-stream", "application/ogg")
+MEDIA_SUFFIXES = frozenset(
+    {".m4a", ".mp3", ".ogg", ".oga", ".opus", ".wav", ".flac", ".aac", ".mp4", ".mov", ".webm", ".mkv"}
+)
 
 
 @dataclass(frozen=True)
@@ -29,9 +34,17 @@ def media_of(message: Message) -> Media | None:
         if attachment := getattr(message, kind):
             return Media(attachment.file_id, kind, attachment.duration, attachment.file_size)
     document = message.document
-    if document and (document.mime_type or "").startswith(DOCUMENT_MIME_PREFIXES):
+    if document and _holds_media(document):
         return Media(document.file_id, "document", None, document.file_size)
     return None
+
+
+def _holds_media(document: Document) -> bool:
+    mime_type = document.mime_type or ""
+    if mime_type.startswith(DOCUMENT_MIME_PREFIXES):
+        return True
+    suffix = PurePath(document.file_name or "").suffix.lower()
+    return mime_type in GENERIC_MIME_TYPES and suffix in MEDIA_SUFFIXES
 
 
 def refusal(media: Media) -> str | None:

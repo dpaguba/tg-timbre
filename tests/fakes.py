@@ -106,8 +106,10 @@ def make_media(file_id: str = "voice-file", duration: int = 12, size: int = 1000
     return SimpleNamespace(file_id=file_id, duration=duration, file_size=size)
 
 
-def make_document(mime_type: str | None, file_id: str = "doc-file", size: int = 1000) -> SimpleNamespace:
-    return SimpleNamespace(file_id=file_id, mime_type=mime_type, file_size=size)
+def make_document(
+    mime_type: str | None, file_id: str = "doc-file", size: int = 1000, name: str | None = None
+) -> SimpleNamespace:
+    return SimpleNamespace(file_id=file_id, mime_type=mime_type, file_size=size, file_name=name)
 
 
 class FakeMessage:
