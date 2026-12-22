@@ -1,8 +1,10 @@
+import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramRetryAfter
 from aiogram.types import FSInputFile, ReactionTypeEmoji, ReplyParameters
 
 from timbre.jobs.job import Job
@@ -23,11 +25,24 @@ async def react(bot: Bot, chat_id: int, message_id: int, emoji: str | None) -> N
 
 
 async def reply_text(bot: Bot, job: Job, text: str) -> None:
-    await bot.send_message(job.chat_id, text, reply_parameters=_reply_to(job))
+    await _send(lambda: bot.send_message(job.chat_id, text, reply_parameters=_reply_to(job)))
 
 
 async def reply_file(bot: Bot, job: Job, path: Path, caption: str) -> None:
-    await bot.send_document(job.chat_id, FSInputFile(path), caption=caption, reply_parameters=_reply_to(job))
+    await _send(
+        lambda: bot.send_document(
+            job.chat_id, FSInputFile(path), caption=caption, reply_parameters=_reply_to(job)
+        )
+    )
+
+
+async def _send(request: Callable[[], Awaitable[object]]) -> None:
+    try:
+        await request()
+    except TelegramRetryAfter as flood:
+        log.warning("Telegram asks to wait %ss before replying", flood.retry_after)
+        await asyncio.sleep(flood.retry_after)
+        await request()
 
 
 def is_reply_target_gone(error: Exception) -> bool:

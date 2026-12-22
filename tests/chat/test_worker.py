@@ -2,7 +2,7 @@ import asyncio
 import logging
 
 import pytest
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.methods import GetFile, SendMessage, SetMessageReaction
 
 from tests.fakes import FakeBot, FakeEngine, make_job, make_transcript
@@ -314,6 +314,53 @@ async def test_group_reply_is_not_sent_without_its_recording(tmp_path):
 
     [sent] = bot.messages
     assert sent["reply_parameters"].allow_sending_without_reply is False
+
+
+def flood_error():
+    return TelegramRetryAfter(SendMessage(chat_id=1, text="x"), "Flood control exceeded", retry_after=17)
+
+
+@pytest.fixture
+def naps(monkeypatch):
+    slept = []
+
+    async def nap(seconds):
+        slept.append(seconds)
+
+    monkeypatch.setattr("asyncio.sleep", nap)
+    return slept
+
+
+async def test_flood_control_delays_the_transcript(tmp_path, naps):
+    worker, bot, _, _ = make_worker(tmp_path, bot=FakeBot(send_errors=[flood_error()]))
+
+    await worker.process(make_job())
+
+    assert naps == [17]
+    assert [sent["text"] for sent in bot.messages] == ["hello there"]
+    assert bot.emojis == [WORKING, None]
+
+
+async def test_flood_control_delays_the_file(tmp_path, naps):
+    engine = FakeEngine(make_transcript("a" * 5000))
+    bot = FakeBot(send_errors=[flood_error()])
+    worker, _, _, _ = make_worker(tmp_path, bot=bot, engine=engine)
+
+    await worker.process(make_job())
+
+    assert naps == [17]
+    assert len(bot.documents) == 1
+    assert bot.emojis == [WORKING, None]
+
+
+async def test_sending_is_retried_only_once(tmp_path, naps):
+    bot = FakeBot(send_errors=[flood_error(), flood_error()])
+    worker, _, _, _ = make_worker(tmp_path, bot=bot)
+
+    await worker.process(make_job())
+
+    assert naps == [17]
+    assert [sent["text"] for sent in bot.messages] == [text("error", "en")]
 
 
 async def test_hidden_model_falls_back_to_first_allowed(tmp_path):

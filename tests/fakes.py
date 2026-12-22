@@ -16,11 +16,13 @@ class FakeBot:
         download_error: BaseException | None = None,
         reaction_error: Exception | None = None,
         send_error: Exception | None = None,
+        send_errors: Sequence[Exception] = (),
     ) -> None:
         self.media = media
         self.download_error = download_error
         self.reaction_error = reaction_error
         self.send_error = send_error
+        self.send_errors = list(send_errors)
         self.downloads: list[tuple[str, Path]] = []
         self.reactions: list[tuple[int, int, str | None]] = []
         self.messages: list[dict] = []
@@ -41,14 +43,18 @@ class FakeBot:
         if self.reaction_error:
             raise self.reaction_error
 
-    async def send_message(self, chat_id, text, reply_parameters=None):
+    def _fail_to_send(self):
+        if self.send_errors:
+            raise self.send_errors.pop(0)
         if self.send_error:
             raise self.send_error
+
+    async def send_message(self, chat_id, text, reply_parameters=None):
+        self._fail_to_send()
         self.messages.append({"chat_id": chat_id, "text": text, "reply_parameters": reply_parameters})
 
     async def send_document(self, chat_id, document, caption=None, reply_parameters=None):
-        if self.send_error:
-            raise self.send_error
+        self._fail_to_send()
         self.documents.append(
             {
                 "chat_id": chat_id,
