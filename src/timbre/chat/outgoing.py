@@ -7,7 +7,12 @@ from aiogram import Bot
 from aiogram.exceptions import AiogramError, TelegramBadRequest, TelegramRetryAfter
 from aiogram.types import FSInputFile, ReactionTypeEmoji, ReplyParameters
 
+from timbre.chat.limits import MAX_MESSAGE
+from timbre.export.files import write_file
+from timbre.export.message import as_message
 from timbre.jobs.job import Job
+from timbre.texts import text
+from timbre.transcribe.transcript import Transcript
 
 log = logging.getLogger(__name__)
 
@@ -25,8 +30,18 @@ async def react(bot: Bot, chat_id: int, message_id: int, emoji: str | None) -> N
         log.warning("reaction refused in chat %s: %s", chat_id, error)
 
 
-async def reply_text(bot: Bot, job: Job, text: str) -> None:
-    await _send(lambda: bot.send_message(job.chat_id, text, reply_parameters=_reply_to(job)))
+async def reply_transcript(bot: Bot, job: Job, transcript: Transcript, folder: Path) -> None:
+    message = as_message(transcript, job.settings.timestamps)
+    if len(message) <= MAX_MESSAGE:
+        await reply_text(bot, job, message)
+        return
+    settings = job.settings
+    document = write_file(transcript, settings.file_format, settings.timestamps, job.recorded_at, folder)
+    await reply_file(bot, job, document, text("file_caption", job.lang))
+
+
+async def reply_text(bot: Bot, job: Job, message: str) -> None:
+    await _send(lambda: bot.send_message(job.chat_id, message, reply_parameters=_reply_to(job)))
 
 
 async def reply_file(bot: Bot, job: Job, path: Path, caption: str) -> None:

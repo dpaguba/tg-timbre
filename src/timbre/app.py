@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 
 from timbre import storage
 from timbre.chat import router
+from timbre.chat.pipeline import Pipeline
 from timbre.chat.worker import Worker
 from timbre.config import Config, ConfigError
 from timbre.jobs.store import JobStore
@@ -46,7 +47,8 @@ async def run(config: Config) -> None:
     engine = WhisperEngine(
         whisper_loader(config.model_dir, config.device, config.compute_type, config.cpu_threads)
     )
-    worker = Worker(bot, engine, JobStore(database), config.allowed_models, workdir=workdir)
+    pipeline = Pipeline(bot, engine, config.allowed_models, workdir)
+    worker = Worker(bot, pipeline, JobStore(database))
     dispatcher = Dispatcher(
         worker=worker,
         settings_store=SettingsStore(database),
