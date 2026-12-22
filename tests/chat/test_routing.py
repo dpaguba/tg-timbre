@@ -96,7 +96,7 @@ async def test_private_text_command_is_answered_with_a_hint(tmp_path, command):
 
 @pytest.mark.parametrize(
     ("chat_type", "body"),
-    [("private", "/settings"), ("group", "/start"), ("group", "hi"), ("group", "/settings")],
+    [("group", "/start"), ("group", "hi")],
 )
 async def test_other_messages_are_left_for_later_handlers(tmp_path, chat_type, body):
     bot = RoutingBot()

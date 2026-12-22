@@ -12,6 +12,27 @@ TEXTS: dict[str, dict[str, str]] = {
         "no_speech": "I didn't hear any speech in this recording.",
         "error": "Something broke on my side. Try again later.",
         "file_caption": "The transcript is too long for one message, so here it is as a file.",
+        "settings_languages_line": "Languages: {value}",
+        "settings_model_line": "Model: {value}",
+        "settings_format_line": "File format: {value}",
+        "settings_timestamps_line": "Timestamps: {value}",
+        "settings_mode_line": "Mode: {value}",
+        "settings_auto_detect": "auto-detect",
+        "settings_on": "on",
+        "settings_off": "off",
+        "settings_mode_request": "on request",
+        "settings_mode_auto": "automatic",
+        "settings_languages_button": "Languages",
+        "settings_model_button": "Model",
+        "settings_format_button": "File format",
+        "settings_any_language_button": "Any language",
+        "settings_back_button": "« Back",
+        "settings_languages_hint": (
+            "Pick the languages spoken in your recordings. "
+            "If none is picked, the language is detected automatically."
+        ),
+        "settings_models_hint": "Pick a model. Smaller models are faster, larger ones are more accurate.",
+        "settings_formats_hint": "Pick the file format for transcripts that are too long for one message.",
     },
     "uk": {
         "start": (
@@ -26,6 +47,27 @@ TEXTS: dict[str, dict[str, str]] = {
         "no_speech": "У цьому записі не чути мовлення.",
         "error": "Щось зламалося з мого боку. Спробуй пізніше.",
         "file_caption": "Розшифровка задовга для одного повідомлення, тому надсилаю її файлом.",
+        "settings_languages_line": "Мови: {value}",
+        "settings_model_line": "Модель: {value}",
+        "settings_format_line": "Формат файлу: {value}",
+        "settings_timestamps_line": "Часові мітки: {value}",
+        "settings_mode_line": "Режим: {value}",
+        "settings_auto_detect": "автовизначення",
+        "settings_on": "увімкнено",
+        "settings_off": "вимкнено",
+        "settings_mode_request": "за запитом",
+        "settings_mode_auto": "автоматично",
+        "settings_languages_button": "Мови",
+        "settings_model_button": "Модель",
+        "settings_format_button": "Формат файлу",
+        "settings_any_language_button": "Будь-яка мова",
+        "settings_back_button": "« Назад",
+        "settings_languages_hint": (
+            "Обери мови, якими говорять у твоїх записах. "
+            "Якщо не вибрано жодної, мова визначається автоматично."
+        ),
+        "settings_models_hint": "Обери модель. Менші моделі швидші, більші точніші.",
+        "settings_formats_hint": "Обери формат файлу для розшифровок, задовгих для одного повідомлення.",
     },
 }
 
