@@ -3,7 +3,8 @@ from datetime import UTC, datetime
 import pytest
 from docx import Document
 
-from timbre.export.files import FILE_FORMATS, write_file
+from timbre.export.files import write_file
+from timbre.export.formats import FILE_FORMATS
 from timbre.transcribe.transcript import Segment, Transcript
 
 TRANSCRIPT = Transcript(

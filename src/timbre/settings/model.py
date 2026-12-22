@@ -2,7 +2,7 @@ import json
 from dataclasses import asdict, dataclass, replace
 from typing import Any
 
-from timbre.export.files import FILE_FORMATS, FileFormat
+from timbre.export.formats import FILE_FORMATS, FileFormat
 from timbre.transcribe.languages import DEFAULT_MODEL, LANGUAGES, MODELS
 
 LANGUAGE_CODES = tuple(code for code, _ in LANGUAGES)

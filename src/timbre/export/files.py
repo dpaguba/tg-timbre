@@ -1,14 +1,11 @@
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
 
 from timbre.export.clock import clock
+from timbre.export.formats import FileFormat
 from timbre.export.message import as_message, stamped_segments
 from timbre.transcribe.transcript import Transcript
-
-FileFormat = Literal["txt", "md", "docx"]
-FILE_FORMATS: tuple[FileFormat, ...] = ("txt", "md", "docx")
 
 Writer = Callable[[Transcript, bool, datetime, Path], None]
 
