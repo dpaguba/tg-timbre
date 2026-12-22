@@ -125,6 +125,8 @@ class Worker:
         try:
             await self._bot.download(job.file_id, destination=path)
         except TelegramBadRequest as error:
+            if "too big" not in error.message.lower():
+                raise
             raise Refusal("too_big") from error
         return path
 

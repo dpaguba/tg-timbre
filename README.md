@@ -101,7 +101,7 @@ src/timbre/
 
 **The 30 minute limit.** Telegram reports the length of voice messages, video notes, audio and video, so long ones are refused before anything is downloaded. A file sent as a document has no length, so the worker downloads it and reads the length with PyAV before transcribing.
 
-**20 MB.** The cloud Bot API does not let bots download larger files. A file whose reported size is over the limit is refused right away, and a download that Telegram rejects gets the same answer.
+**20 MB.** The cloud Bot API does not let bots download larger files. A file whose reported size is over the limit is refused right away, and a download that Telegram rejects as too big gets the same answer.
 
 **Queue.** One recording is transcribed at a time and the rest wait. A job is written to SQLite when it is accepted and deleted after it has been answered or has failed, so after a restart the waiting recordings are picked up again. Each job keeps the settings it was accepted with. Asking again with `/text` for a recording that is still waiting or being transcribed does nothing. In a group, if the recording is deleted before its turn is over, nothing is posted: Telegram refuses the reply and the job is dropped. In a private chat the transcript is sent anyway. When Telegram's flood control asks to wait, the bot waits and sends the reply once more.
 

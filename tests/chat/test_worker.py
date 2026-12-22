@@ -258,6 +258,23 @@ async def test_too_big_download_is_explained_in_private(tmp_path):
     assert engine.calls == []
 
 
+@pytest.mark.parametrize(
+    ("message", "reason"),
+    [
+        ("Bad Request: File Is Too Big", "too_big"),
+        ("Bad Request: wrong file_id or the file is temporarily unavailable", "error"),
+    ],
+)
+async def test_refused_download_is_explained_by_its_reason(tmp_path, message, reason):
+    error = TelegramBadRequest(GetFile(file_id="voice-file"), message)
+    worker, bot, _, _ = make_worker(tmp_path, bot=FakeBot(download_error=error))
+
+    await worker.process(make_job())
+
+    assert [sent["text"] for sent in bot.messages] == [text(reason, "en")]
+    assert bot.emojis == [WORKING, FAILED]
+
+
 async def test_group_failures_only_react(tmp_path):
     engine = FakeEngine(RuntimeError("boom"))
     worker, bot, _, _ = make_worker(tmp_path, engine=engine)
