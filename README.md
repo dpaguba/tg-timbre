@@ -2,6 +2,8 @@
 
 Telegram bot that turns voice messages into text. Send or forward it a voice message, a video note, an audio file or a video, or add it to a group and reply to a recording with `/text`. Speech is recognised by [faster-whisper](https://github.com/SYSTRAN/faster-whisper) on the machine the bot runs on, so the audio never goes to a speech service and no API key is needed.
 
+It is the Telegram side of [Timbre](https://github.com/dpaguba/timbre), a desktop app that transcribes audio and video files on your own machine. The transcription engine, the language settings and the TXT, Markdown and DOCX files are ported from it.
+
 **Try it: [@GetTimbreBot](https://t.me/GetTimbreBot)**
 
 ![Timbre](src/timbre/assets/cover.png)
@@ -58,7 +60,7 @@ A `DEVICE` or `COMPUTE_TYPE` outside these lists, or a `CPU_THREADS` that is not
 
 A model is downloaded the first time a recording needs it, so that first answer takes longer.
 
-On a 2-core VM set `CPU_THREADS=2`, or `1` when Lootly runs on the same machine.
+On a 2-core VM set `CPU_THREADS=2`, or `1` when [Lootly](https://github.com/dpaguba/tg-lootly) runs on the same machine.
 
 ## Tests and checks
 
