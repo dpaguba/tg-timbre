@@ -11,6 +11,7 @@ from aiogram.exceptions import TelegramBadRequest
 
 from timbre.chat.limits import MAX_DURATION, MAX_MESSAGE
 from timbre.chat.outgoing import (
+    DONE,
     FAILED,
     WAITING,
     WORKING,
@@ -114,7 +115,7 @@ class Worker:
                     if duration > MAX_DURATION:
                         raise Refusal("too_long")
                 await self._answer(job, model, path)
-            await react(self._bot, job.chat_id, job.message_id, None)
+            await react(self._bot, job.chat_id, job.message_id, DONE)
         except Refusal as refusal:
             await self._fail(job, refusal.key)
         except Exception as error:

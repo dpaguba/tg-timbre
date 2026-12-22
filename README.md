@@ -31,7 +31,7 @@ In a group it:
 - writes no explanation when something fails: the recording gets 🤷, also when `/text` points at one over the limits
 - in automatic mode, skips recordings over the limits without any reaction
 
-Reactions show the state of a recording: 👀 it is waiting, ✍ it is being transcribed. The reaction is removed once the transcript is sent, and 🤷 stays if it failed.
+Reactions show the state of a recording: 👀 it is waiting, ✍ it is being transcribed, 👍 the transcript has been sent, 🤷 it failed.
 
 Automatic mode needs the bot to see ordinary messages, so privacy mode has to be off: @BotFather → `/setprivacy` → Disable. Telegram applies the change when the bot joins a group, so remove it and add it again to groups it was already in.
 

@@ -13,6 +13,7 @@ log = logging.getLogger(__name__)
 
 WAITING = "\U0001f440"
 WORKING = "\u270d"
+DONE = "\U0001f44d"
 FAILED = "\U0001f937"
 
 

@@ -15,6 +15,7 @@ from timbre.transcribe.languages import pick_model
 
 WAITING = "\U0001f440"
 WORKING = "\u270d"
+DONE = "\U0001f44d"
 FAILED = "\U0001f937"
 
 
@@ -42,12 +43,12 @@ async def test_short_transcript_is_sent_as_a_reply(tmp_path):
     assert bot.documents == []
 
 
-async def test_reactions_go_working_then_cleared(tmp_path):
+async def test_reactions_go_working_then_done(tmp_path):
     worker, bot, _, _ = make_worker(tmp_path)
 
     await worker.process(make_job())
 
-    assert bot.reactions == [(100, 7, WORKING), (100, 7, None)]
+    assert bot.reactions == [(100, 7, WORKING), (100, 7, DONE)]
 
 
 async def test_submit_marks_the_message_as_waiting_and_stores_it(tmp_path):
@@ -99,7 +100,7 @@ async def test_recording_being_transcribed_is_not_taken_twice(tmp_path):
 
     await worker.process(job)
 
-    assert bot.emojis == [WAITING, WORKING, None]
+    assert bot.emojis == [WAITING, WORKING, DONE]
     assert await store.pending() == []
 
 
@@ -248,7 +249,7 @@ async def test_long_transcript_goes_as_a_file_in_the_chosen_format(tmp_path):
     assert sent["caption"] == text("file_caption", "uk")
     assert sent["reply_parameters"].message_id == 7
     assert bot.messages == []
-    assert bot.emojis == [WORKING, None]
+    assert bot.emojis == [WORKING, DONE]
 
 
 async def test_timestamps_count_towards_the_message_limit(tmp_path):
@@ -410,7 +411,7 @@ async def test_flood_control_delays_the_transcript(tmp_path, naps):
 
     assert naps == [17]
     assert [sent["text"] for sent in bot.messages] == ["hello there"]
-    assert bot.emojis == [WORKING, None]
+    assert bot.emojis == [WORKING, DONE]
 
 
 async def test_flood_control_delays_the_file(tmp_path, naps):
@@ -422,7 +423,7 @@ async def test_flood_control_delays_the_file(tmp_path, naps):
 
     assert naps == [17]
     assert len(bot.documents) == 1
-    assert bot.emojis == [WORKING, None]
+    assert bot.emojis == [WORKING, DONE]
 
 
 async def test_sending_is_retried_only_once(tmp_path, naps):
