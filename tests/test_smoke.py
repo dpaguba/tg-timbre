@@ -13,6 +13,6 @@ def test_transcribes_synthesised_speech(tmp_path):
     subprocess.run(["say", "-o", str(speech), "Hello world"], check=True)
     engine = WhisperEngine(whisper_loader(None, "auto", "int8", 0))
 
-    transcript = engine.transcribe(speech, "tiny", ())
+    transcript = engine.transcribe(speech, "tiny", (), 1800)
 
     assert "hello" in transcript.text.lower()

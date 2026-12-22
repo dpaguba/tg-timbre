@@ -8,6 +8,7 @@ from tests.fakes import FakeBot, FakeEngine, every_reaction, make_job, make_tran
 from timbre.chat.outcome import Failed, Gone, Refused, Sent
 from timbre.chat.pipeline import Pipeline
 from timbre.settings.model import ChatSettings
+from timbre.transcribe.engine import TooLong
 
 WORKING = "\u270d"
 
@@ -52,6 +53,14 @@ async def test_recording_of_exactly_thirty_minutes_is_transcribed(tmp_path, monk
 
     assert await pipeline.handle(make_job(duration=None)) == Sent()
     assert len(engine.calls) == 1
+
+
+async def test_audio_longer_than_its_header_says_is_refused(tmp_path):
+    pipeline, bot, engine = make_pipeline(tmp_path, engine=FakeEngine(TooLong()))
+
+    assert await pipeline.handle(make_job()) == Refused("too_long")
+    assert engine.calls[0][3] == 1800
+    assert bot.messages == []
 
 
 @pytest.mark.parametrize("media", [b"not audio", b""], ids=["unreadable", "empty"])
@@ -156,7 +165,7 @@ async def test_hidden_model_falls_back_to_first_allowed(tmp_path):
 
     await pipeline.handle(make_job(settings=ChatSettings(model="large-v3", languages=("uk", "de"))))
 
-    [(_, model, languages)] = engine.calls
+    [(_, model, languages, _)] = engine.calls
     assert model == "tiny"
     assert languages == ("uk", "de")
 

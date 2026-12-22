@@ -13,7 +13,7 @@ from timbre.chat.limits import DOWNLOAD_TIMEOUT, MAX_DURATION
 from timbre.chat.outcome import Failed, Gone, Outcome, Refused, Sent
 from timbre.chat.outgoing import WORKING, is_reply_target_gone, react, reply_transcript
 from timbre.jobs.job import Job
-from timbre.transcribe.engine import Engine
+from timbre.transcribe.engine import Engine, TooLong
 from timbre.transcribe.languages import pick_model
 from timbre.transcribe.media import audio_length
 from timbre.transcribe.transcript import Transcript
@@ -73,7 +73,12 @@ class Pipeline:
         return path
 
     async def _transcribe(self, job: Job, model: str, path: Path) -> Transcript:
-        transcript = await asyncio.to_thread(self._engine.transcribe, path, model, job.settings.languages)
+        try:
+            transcript = await asyncio.to_thread(
+                self._engine.transcribe, path, model, job.settings.languages, MAX_DURATION
+            )
+        except TooLong as error:
+            raise Refusal("too_long") from error
         if transcript.empty:
             raise Refusal("no_speech")
         return transcript

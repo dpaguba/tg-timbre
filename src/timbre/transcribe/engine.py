@@ -12,8 +12,14 @@ def language_mode(languages: Sequence[str]) -> tuple[str | None, bool]:
     return None, len(languages) > 1
 
 
+class TooLong(Exception):
+    pass
+
+
 class Engine(Protocol):
-    def transcribe(self, path: Path, model: str, languages: Sequence[str]) -> Transcript: ...
+    def transcribe(
+        self, path: Path, model: str, languages: Sequence[str], max_seconds: float
+    ) -> Transcript: ...
 
 
 class WhisperEngine:
@@ -22,7 +28,7 @@ class WhisperEngine:
         self._keep = keep
         self._models: OrderedDict[str, Any] = OrderedDict()
 
-    def transcribe(self, path: Path, model: str, languages: Sequence[str]) -> Transcript:
+    def transcribe(self, path: Path, model: str, languages: Sequence[str], max_seconds: float) -> Transcript:
         language, multilingual = language_mode(languages)
         segments, info = self._model(model).transcribe(
             str(path),
@@ -31,6 +37,8 @@ class WhisperEngine:
             vad_filter=True,
             beam_size=5,
         )
+        if info.duration > max_seconds:
+            raise TooLong
         return Transcript(
             segments=tuple(
                 Segment(start=float(segment.start), end=float(segment.end), text=segment.text)

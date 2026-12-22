@@ -94,8 +94,8 @@ class FakeEngine:
         self.outcomes = list(outcomes) or [make_transcript("hello there")]
         self.calls: list[tuple[Path, str, Sequence[str]]] = []
 
-    def transcribe(self, path, model, languages):
-        self.calls.append((path, model, languages))
+    def transcribe(self, path, model, languages, max_seconds):
+        self.calls.append((path, model, languages, max_seconds))
         outcome = self.outcomes.pop(0) if len(self.outcomes) > 1 else self.outcomes[0]
         if isinstance(outcome, BaseException):
             raise outcome
