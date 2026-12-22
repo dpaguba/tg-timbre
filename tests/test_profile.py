@@ -1,6 +1,9 @@
+import logging
 from types import SimpleNamespace
 
 import pytest
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import SetMyName
 
 from timbre.profile import sync_profile
 from timbre.texts import NAME, PROFILE
@@ -65,3 +68,14 @@ def test_descriptions_fit_telegram_limits(language):
 def test_profile_has_no_em_dashes():
     texts = [NAME] + [value for language in PROFILE.values() for value in language.values()]
     assert all("—" not in value for value in texts)
+
+
+async def test_a_refused_profile_update_does_not_stop_the_start(caplog):
+    class RefusingBot(FakeBot):
+        async def set_my_name(self, name, language_code=None):
+            raise TelegramBadRequest(SetMyName(name=name), "Bad Request: too many requests")
+
+    with caplog.at_level(logging.WARNING):
+        await sync_profile(RefusingBot())
+
+    assert "could not update the bot profile" in caplog.text

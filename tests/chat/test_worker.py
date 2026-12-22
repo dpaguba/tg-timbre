@@ -477,3 +477,14 @@ def test_texts_have_the_same_keys_and_fall_back_to_english():
     assert TEXTS["uk"].keys() == TEXTS["en"].keys()
     assert text("error", "de") == text("error", None) == TEXTS["en"]["error"]
     assert text("error", "uk") == TEXTS["uk"]["error"]
+
+
+async def test_a_recording_that_failed_to_queue_can_be_sent_again(tmp_path):
+    worker, bot, _, _ = make_worker(tmp_path, bot=FakeBot(reaction_error=RuntimeError("network down")))
+
+    with pytest.raises(RuntimeError):
+        await worker.submit(make_job())
+    bot.reaction_error = None
+    await worker.submit(make_job())
+
+    assert bot.emojis == [WAITING, WAITING]

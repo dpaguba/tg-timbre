@@ -3,6 +3,8 @@ import logging
 from types import SimpleNamespace
 
 import pytest
+from aiogram.exceptions import TelegramRetryAfter
+from aiogram.methods import GetMe
 
 from timbre import app
 from timbre.config import Settings
@@ -118,3 +120,37 @@ async def test_deletes_left_over_audio_before_connecting(tmp_path, startup):
     assert startup.leftovers == []
     assert (tmp_path / "timbre.db").exists()
     assert (outside / "kept").exists()
+
+
+async def test_waits_out_flood_control_before_starting(monkeypatch):
+    calls = []
+
+    class FloodedBot:
+        async def get_me(self):
+            calls.append("get_me")
+            if len(calls) == 1:
+                raise TelegramRetryAfter(GetMe(), "Flood control exceeded", retry_after=3)
+            return SimpleNamespace(username="GetTimbreBot")
+
+    sleeps = []
+
+    async def fake_sleep(seconds):
+        sleeps.append(seconds)
+
+    monkeypatch.setattr(app.asyncio, "sleep", fake_sleep)
+
+    me = await app.wait_for_telegram(FloodedBot())
+
+    assert me.username == "GetTimbreBot"
+    assert calls == ["get_me", "get_me"]
+    assert sleeps == [3]
+
+
+def test_main_stops_with_a_clear_message_without_a_token(monkeypatch):
+    monkeypatch.delenv("BOT_TOKEN", raising=False)
+    monkeypatch.setattr(app, "load_dotenv", lambda: None)
+
+    with pytest.raises(SystemExit) as stop:
+        app.main()
+
+    assert "BOT_TOKEN" in str(stop.value)
