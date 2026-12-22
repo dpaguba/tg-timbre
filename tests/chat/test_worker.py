@@ -68,6 +68,65 @@ async def test_resume_picks_up_stored_jobs(tmp_path):
     assert await worker.resume() == 2
 
 
+@pytest.mark.parametrize("requeue", ["submit", "resume"])
+async def test_recording_already_in_the_queue_is_not_taken_twice(tmp_path, requeue):
+    worker, bot, _, store = make_worker(tmp_path)
+    if requeue == "resume":
+        await store.add(make_job())
+        await worker.resume()
+    else:
+        await worker.submit(make_job())
+    reactions = list(bot.reactions)
+
+    await worker.submit(make_job())
+
+    assert bot.reactions == reactions
+    assert len(await store.pending()) == 1
+
+
+async def test_recording_being_transcribed_is_not_taken_twice(tmp_path):
+    worker, bot, _, store = make_worker(tmp_path)
+
+    class ResubmittingBot(FakeBot):
+        async def download(self, file_id, destination):
+            await worker.submit(make_job())
+            await super().download(file_id, destination)
+
+    worker._bot = bot = ResubmittingBot()
+    await worker.submit(make_job())
+    [job] = await store.pending()
+
+    await worker.process(job)
+
+    assert bot.emojis == [WAITING, WORKING, None]
+    assert await store.pending() == []
+
+
+async def test_same_message_id_in_another_chat_is_taken(tmp_path):
+    worker, _, _, store = make_worker(tmp_path)
+
+    await worker.submit(make_job())
+    await worker.submit(make_job(chat_id=200))
+
+    assert len(await store.pending()) == 2
+
+
+@pytest.mark.parametrize("failure", [None, RuntimeError("boom"), asyncio.CancelledError()])
+async def test_finished_recording_can_be_asked_for_again(tmp_path, failure):
+    engine = FakeEngine(failure or make_transcript("hi"))
+    worker, _, _, store = make_worker(tmp_path, engine=engine)
+    await worker.submit(make_job())
+    [job] = await store.pending()
+    try:
+        await worker.process(job)
+    except asyncio.CancelledError:
+        await store.remove(job.id)
+
+    await worker.submit(make_job())
+
+    assert len(await store.pending()) == 1
+
+
 async def run_until_removed(worker, store, monkeypatch, failures=()):
     remove = store.remove
     pending_failures = list(failures)

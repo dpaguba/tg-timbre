@@ -51,15 +51,25 @@ class Worker:
         self._allowed_models = allowed_models
         self._workdir = workdir
         self._queue: asyncio.Queue[Job] = asyncio.Queue()
+        self._accepted: set[tuple[int, int]] = set()
 
     async def submit(self, job: Job) -> None:
-        stored = await self._jobs.add(job)
-        await react(self._bot, stored.chat_id, stored.message_id, WAITING)
+        key = (job.chat_id, job.message_id)
+        if key in self._accepted:
+            return
+        self._accepted.add(key)
+        try:
+            stored = await self._jobs.add(job)
+            await react(self._bot, stored.chat_id, stored.message_id, WAITING)
+        except BaseException:
+            self._accepted.discard(key)
+            raise
         self._queue.put_nowait(stored)
 
     async def resume(self) -> int:
         pending = await self._jobs.pending()
         for job in pending:
+            self._accepted.add((job.chat_id, job.message_id))
             self._queue.put_nowait(job)
         return len(pending)
 
@@ -72,6 +82,12 @@ class Worker:
                 log.exception("job %s was not finished", job.id)
 
     async def process(self, job: Job) -> None:
+        try:
+            await self._process(job)
+        finally:
+            self._accepted.discard((job.chat_id, job.message_id))
+
+    async def _process(self, job: Job) -> None:
         started = time.monotonic()
         model = pick_model(job.settings.model, self._allowed_models)
         duration: float | None = job.duration
