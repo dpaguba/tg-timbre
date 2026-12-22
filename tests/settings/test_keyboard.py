@@ -153,3 +153,16 @@ def test_next_screen(action, screen):
 
 def test_both_languages_have_the_same_strings():
     assert TEXTS["en"].keys() == TEXTS["uk"].keys()
+
+
+def test_menu_and_models_screen_show_the_model_that_will_be_used():
+    settings = ChatSettings(model="large-v3")
+
+    body, _ = render("menu", settings, "en", False, ("tiny", "small"))
+
+    assert "Model: tiny" in body.splitlines()
+    assert labels("models", settings=settings, allowed_models=("tiny", "small")) == [
+        "✓ tiny",
+        "small",
+        "« Back",
+    ]

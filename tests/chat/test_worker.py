@@ -6,10 +6,11 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.methods import GetFile, SendMessage, SetMessageReaction
 
 from tests.fakes import FakeBot, FakeEngine, make_job, make_transcript
-from timbre.chat.worker import Worker, pick_model
+from timbre.chat.worker import Worker
 from timbre.jobs.store import JobStore
 from timbre.settings.model import ChatSettings
 from timbre.texts import TEXTS, text
+from timbre.transcribe.languages import pick_model
 
 WAITING = "\U0001f440"
 WORKING = "\u270d"

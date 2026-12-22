@@ -8,7 +8,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from timbre.export.files import FILE_FORMATS, FileFormat
 from timbre.settings.model import LANGUAGE_CODES, ChatSettings, toggle_language
 from timbre.texts import text
-from timbre.transcribe.languages import LANGUAGES, MODELS
+from timbre.transcribe.languages import LANGUAGES, MODELS, pick_model
 
 Screen = Literal["menu", "languages", "models", "formats"]
 Keyboard = list[list[InlineKeyboardButton]]
@@ -62,6 +62,7 @@ def render(
     in_group: bool,
     allowed_models: Sequence[str],
 ) -> tuple[str, InlineKeyboardMarkup]:
+    settings = replace(settings, model=pick_model(settings.model, allowed_models))
     match screen:
         case "menu":
             body, keyboard = _summary(settings, lang, in_group), _menu(settings, lang, in_group)

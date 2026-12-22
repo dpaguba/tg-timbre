@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 LANGUAGES: tuple[tuple[str, str], ...] = (
     ("en", "English"),
     ("de", "Deutsch"),
@@ -23,3 +25,7 @@ LANGUAGES: tuple[tuple[str, str], ...] = (
 
 MODELS: tuple[str, ...] = ("tiny", "base", "small", "medium", "large-v3-turbo", "large-v3")
 DEFAULT_MODEL = "small"
+
+
+def pick_model(wanted: str, allowed: Sequence[str]) -> str:
+    return wanted if wanted in allowed else allowed[0]

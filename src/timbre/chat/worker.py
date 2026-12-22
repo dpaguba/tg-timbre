@@ -16,6 +16,7 @@ from timbre.jobs.job import Job
 from timbre.jobs.store import JobStore
 from timbre.texts import text
 from timbre.transcribe.engine import Engine
+from timbre.transcribe.languages import pick_model
 from timbre.transcribe.media import probe_duration
 
 log = logging.getLogger(__name__)
@@ -25,10 +26,6 @@ class Refusal(Exception):
     def __init__(self, key: str) -> None:
         super().__init__(key)
         self.key = key
-
-
-def pick_model(wanted: str, allowed: Sequence[str]) -> str:
-    return wanted if wanted in allowed else allowed[0]
 
 
 class Worker:
