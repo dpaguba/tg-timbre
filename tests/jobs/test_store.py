@@ -1,6 +1,9 @@
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
+from timbre import storage
 from timbre.jobs.job import Job
 from timbre.jobs.store import JobStore
 from timbre.settings.model import ChatSettings
@@ -40,3 +43,23 @@ async def test_removed_job_is_gone(tmp_path):
     await store.remove(first.id)
 
     assert await store.pending() == [second]
+
+
+@pytest.mark.parametrize(
+    "broken",
+    ["not json secret", "[]", "{}", '{"recorded_at": 5}', JOB.to_json().replace("chat_id", "secret")],
+)
+async def test_unreadable_row_is_dropped_without_blocking_the_rest(tmp_path, caplog, broken):
+    path = tmp_path / "timbre.db"
+    store = JobStore(path)
+    first = await store.add(JOB)
+    await storage.run(path, "INSERT INTO jobs (data) VALUES (?)", (broken,))
+    last = await store.add(JOB)
+
+    assert await store.pending() == [first, last]
+
+    rows = await storage.run(path, "SELECT id FROM jobs ORDER BY id")
+    assert [row["id"] for row in rows] == [first.id, last.id]
+    assert [record.getMessage() for record in caplog.records] == [
+        f"dropped unreadable job row {first.id + 1}"
+    ]

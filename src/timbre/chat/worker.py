@@ -1,0 +1,131 @@
+import asyncio
+import logging
+import time
+from collections.abc import Sequence
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest
+
+from timbre.chat.limits import MAX_DURATION, MAX_MESSAGE
+from timbre.chat.outgoing import FAILED, WAITING, WORKING, react, reply_file, reply_text
+from timbre.export.files import write_file
+from timbre.export.message import as_message
+from timbre.jobs.job import Job
+from timbre.jobs.store import JobStore
+from timbre.texts import text
+from timbre.transcribe.engine import Engine
+from timbre.transcribe.media import probe_duration
+
+log = logging.getLogger(__name__)
+
+
+class Refusal(Exception):
+    def __init__(self, key: str) -> None:
+        super().__init__(key)
+        self.key = key
+
+
+def pick_model(wanted: str, allowed: Sequence[str]) -> str:
+    return wanted if wanted in allowed else allowed[0]
+
+
+class Worker:
+    def __init__(
+        self,
+        bot: Bot,
+        engine: Engine,
+        jobs: JobStore,
+        allowed_models: Sequence[str],
+        workdir: Path,
+    ) -> None:
+        self._bot = bot
+        self._engine = engine
+        self._jobs = jobs
+        self._allowed_models = allowed_models
+        self._workdir = workdir
+        self._queue: asyncio.Queue[Job] = asyncio.Queue()
+
+    async def submit(self, job: Job) -> None:
+        stored = await self._jobs.add(job)
+        await react(self._bot, stored.chat_id, stored.message_id, WAITING)
+        self._queue.put_nowait(stored)
+
+    async def resume(self) -> int:
+        pending = await self._jobs.pending()
+        for job in pending:
+            self._queue.put_nowait(job)
+        return len(pending)
+
+    async def run(self) -> None:
+        while True:
+            job = await self._queue.get()
+            try:
+                await self.process(job)
+            except Exception:
+                log.exception("job %s was not finished", job.id)
+
+    async def process(self, job: Job) -> None:
+        started = time.monotonic()
+        model = pick_model(job.settings.model, self._allowed_models)
+        duration: float | None = job.duration
+        try:
+            await react(self._bot, job.chat_id, job.message_id, WORKING)
+            self._workdir.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(dir=self._workdir, ignore_cleanup_errors=True) as folder:
+                path = await self._download(job, Path(folder))
+                if duration is None:
+                    duration = await asyncio.to_thread(probe_duration, path)
+                    if duration > MAX_DURATION:
+                        raise Refusal("too_long")
+                await self._answer(job, model, path)
+            await react(self._bot, job.chat_id, job.message_id, None)
+        except Refusal as refusal:
+            await self._fail(job, refusal.key)
+        except Exception:
+            log.exception("job %s failed", job.id)
+            await self._fail(job, "error")
+        await self._jobs.remove(job.id)
+        log.info(
+            "chat=%s model=%s audio=%s spent=%.1fs",
+            job.chat_id,
+            model,
+            "unknown" if duration is None else f"{duration:.0f}s",
+            time.monotonic() - started,
+        )
+
+    async def _download(self, job: Job, folder: Path) -> Path:
+        path = folder / "media"
+        try:
+            await self._bot.download(job.file_id, destination=path)
+        except TelegramBadRequest as error:
+            raise Refusal("too_big") from error
+        return path
+
+    async def _answer(self, job: Job, model: str, path: Path) -> None:
+        transcript = await asyncio.to_thread(self._engine.transcribe, path, model, job.settings.languages)
+        if transcript.empty:
+            raise Refusal("no_speech")
+        message = as_message(transcript, job.settings.timestamps)
+        if len(message) <= MAX_MESSAGE:
+            await reply_text(self._bot, job.chat_id, job.message_id, message)
+            return
+        document = write_file(
+            transcript,
+            job.settings.file_format,
+            job.settings.timestamps,
+            job.recorded_at,
+            path.parent,
+        )
+        caption = text("file_caption", job.lang)
+        await reply_file(self._bot, job.chat_id, job.message_id, document, caption)
+
+    async def _fail(self, job: Job, key: str) -> None:
+        await react(self._bot, job.chat_id, job.message_id, FAILED)
+        if not job.private:
+            return
+        try:
+            await reply_text(self._bot, job.chat_id, job.message_id, text(key, job.lang))
+        except Exception:
+            log.exception("job %s: could not explain the failure", job.id)

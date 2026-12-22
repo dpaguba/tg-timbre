@@ -1,8 +1,11 @@
+import logging
 from dataclasses import replace
 from pathlib import Path
 
 from timbre import storage
 from timbre.jobs.job import Job
+
+log = logging.getLogger(__name__)
 
 
 class JobStore:
@@ -17,7 +20,14 @@ class JobStore:
 
     async def pending(self) -> list[Job]:
         rows = await storage.run(self._path, "SELECT id, data FROM jobs ORDER BY id")
-        return [Job.from_json(row["data"], row["id"]) for row in rows]
+        jobs = []
+        for row in rows:
+            try:
+                jobs.append(Job.from_json(row["data"], row["id"]))
+            except (ValueError, TypeError, KeyError, RecursionError):
+                log.warning("dropped unreadable job row %s", row["id"])
+                await self.remove(row["id"])
+        return jobs
 
     async def remove(self, job_id: int) -> None:
         await storage.run(self._path, "DELETE FROM jobs WHERE id = ?", (job_id,))
