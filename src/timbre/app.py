@@ -57,7 +57,7 @@ async def run(settings: Settings) -> None:
         me = await wait_for_telegram(bot)
         await sync_profile(bot)
         log.info("running as @%s with models %s", me.username, ", ".join(settings.allowed_models))
-        await worker.resume()
+        log.info("resumed %d jobs", await worker.resume())
         processing = asyncio.create_task(worker.run())
         try:
             await dispatcher.start_polling(bot)

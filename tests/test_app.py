@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +14,7 @@ class Startup:
         self.events: list[str] = []
         self.leftovers: list[str] = []
         self.data: dict = {}
+        self.resumed = 0
         self.polling_error: Exception | None = None
 
 
@@ -38,7 +40,7 @@ def startup(tmp_path, monkeypatch):
 
         async def resume(self):
             state.events.append("resume")
-            return 0
+            return state.resumed
 
         async def run(self):
             state.events.append("run")
@@ -80,6 +82,15 @@ async def test_resumes_once_then_works_next_to_polling_and_stops_the_worker(tmp_
     assert startup.events == ["get_me", "sync_profile", "resume", "run", "poll", "stopped", "close"]
     assert set(startup.data) == {"worker", "settings_store", "allowed_models"}
     assert startup.data["allowed_models"] == ("tiny",)
+
+
+async def test_logs_how_many_jobs_were_resumed(tmp_path, startup, caplog):
+    startup.resumed = 3
+
+    with caplog.at_level(logging.INFO, logger="timbre"):
+        await app.run(make_settings(tmp_path))
+
+    assert "resumed 3 jobs" in [record.getMessage() for record in caplog.records]
 
 
 async def test_stops_the_worker_when_polling_fails(tmp_path, startup):
