@@ -28,7 +28,7 @@ def write_file(
 
 def _header(transcript: Transcript, recorded_at: datetime) -> list[tuple[str, str]]:
     return [
-        ("Recorded", f"{recorded_at:%Y-%m-%d %H:%M}"),
+        ("Recorded", f"{recorded_at:%Y-%m-%d %H:%M} UTC"),
         ("Language", transcript.language or "unknown"),
         ("Duration", clock(transcript.duration)),
     ]

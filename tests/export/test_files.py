@@ -37,7 +37,7 @@ def test_every_format_holds_the_text(tmp_path, fmt):
 def test_every_format_has_a_header(tmp_path, fmt):
     content = read(write_file(TRANSCRIPT, fmt, False, RECORDED_AT, tmp_path))
 
-    assert "2026-12-22 13:05" in content
+    assert "2026-12-22 13:05 UTC" in content
     assert "uk" in content
     assert "12:30" in content
 
