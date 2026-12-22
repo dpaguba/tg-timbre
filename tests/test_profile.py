@@ -67,7 +67,7 @@ def test_descriptions_fit_telegram_limits(language):
 
 def test_profile_has_no_em_dashes():
     texts = [NAME] + [value for language in PROFILE.values() for value in language.values()]
-    assert all("—" not in value for value in texts)
+    assert all("\u2014" not in value for value in texts)
 
 
 async def test_a_refused_profile_update_does_not_stop_the_start(caplog):
