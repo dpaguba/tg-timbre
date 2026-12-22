@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from dataclasses import replace
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
@@ -127,6 +128,60 @@ async def test_finished_recording_can_be_asked_for_again(tmp_path, failure):
     assert len(await store.pending()) == 1
 
 
+async def test_attempt_is_stored_before_transcription(tmp_path):
+    seen = []
+
+    class PeekingEngine(FakeEngine):
+        def transcribe(self, path, model, languages):
+            [job] = asyncio.run(store.pending())
+            seen.append(job.attempts)
+            return super().transcribe(path, model, languages)
+
+    worker, _, _, store = make_worker(tmp_path, engine=PeekingEngine())
+    job = await store.add(make_job())
+
+    await worker.process(job)
+
+    assert seen == [1]
+
+
+@pytest.mark.parametrize(("private", "replies"), [(True, [text("error", "uk")]), (False, [])])
+async def test_job_that_was_started_twice_is_dropped_on_resume(tmp_path, caplog, private, replies):
+    worker, bot, engine, store = make_worker(tmp_path)
+    job = await store.add(make_job(attempts=2, private=private, lang="uk"))
+
+    with caplog.at_level(logging.INFO, logger="timbre"):
+        assert await worker.resume() == 0
+
+    assert bot.emojis == [FAILED]
+    assert [sent["text"] for sent in bot.messages] == replies
+    assert await store.pending() == []
+    [record] = caplog.records
+    assert record.levelno == logging.WARNING
+    assert f"job {job.id} " in record.getMessage()
+    assert engine.calls == []
+
+
+async def test_dropped_job_can_be_asked_for_again(tmp_path):
+    worker, _, _, store = make_worker(tmp_path)
+    await store.add(make_job(attempts=2))
+    await worker.resume()
+
+    await worker.submit(make_job())
+
+    assert len(await store.pending()) == 1
+
+
+async def test_job_that_was_started_once_is_resumed(tmp_path):
+    worker, bot, _, store = make_worker(tmp_path)
+    job = await store.add(make_job(attempts=1))
+
+    assert await worker.resume() == 1
+
+    assert await store.pending() == [job]
+    assert bot.reactions == []
+
+
 async def run_until_removed(worker, store, monkeypatch, failures=()):
     remove = store.remove
     pending_failures = list(failures)
@@ -177,7 +232,7 @@ async def test_interrupted_job_stays_stored_for_the_next_start(tmp_path):
     with pytest.raises(asyncio.CancelledError):
         await worker.process(job)
 
-    assert await store.pending() == [job]
+    assert await store.pending() == [replace(job, attempts=1)]
     assert list((tmp_path / "work").iterdir()) == []
 
 

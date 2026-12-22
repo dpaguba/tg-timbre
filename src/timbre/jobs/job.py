@@ -20,6 +20,7 @@ class Job:
     recorded_at: datetime
     settings: ChatSettings
     id: int | None = None
+    attempts: int = 0
 
     def to_json(self) -> str:
         data = asdict(self)

@@ -2,6 +2,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -28,6 +29,8 @@ from timbre.transcribe.languages import pick_model
 from timbre.transcribe.media import probe_duration
 
 log = logging.getLogger(__name__)
+
+MAX_ATTEMPTS = 2
 
 
 class Refusal(Exception):
@@ -67,11 +70,20 @@ class Worker:
         self._queue.put_nowait(stored)
 
     async def resume(self) -> int:
-        pending = await self._jobs.pending()
-        for job in pending:
+        resumed = 0
+        for job in await self._jobs.pending():
+            if job.attempts >= MAX_ATTEMPTS:
+                await self._drop(job)
+                continue
             self._accepted.add((job.chat_id, job.message_id))
             self._queue.put_nowait(job)
-        return len(pending)
+            resumed += 1
+        return resumed
+
+    async def _drop(self, job: Job) -> None:
+        await self._fail(job, "error")
+        await self._jobs.remove(job.id)
+        log.warning("job %s dropped after %d unfinished attempts", job.id, job.attempts)
 
     async def run(self) -> None:
         while True:
@@ -92,6 +104,7 @@ class Worker:
         model = pick_model(job.settings.model, self._allowed_models)
         duration: float | None = job.duration
         try:
+            await self._jobs.update(replace(job, attempts=job.attempts + 1))
             await react(self._bot, job.chat_id, job.message_id, WORKING)
             self._workdir.mkdir(parents=True, exist_ok=True)
             with TemporaryDirectory(dir=self._workdir, ignore_cleanup_errors=True) as folder:

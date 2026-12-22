@@ -105,13 +105,13 @@ src/timbre/
 
 **20 MB.** The cloud Bot API does not let bots download larger files. A file whose reported size is over the limit is refused right away, and a download that Telegram rejects as too big gets the same answer.
 
-**Queue.** One recording is transcribed at a time and the rest wait. A job is written to SQLite when it is accepted and deleted after it has been answered or has failed, so after a restart the waiting recordings are picked up again. Each job keeps the settings it was accepted with. Asking again with `/text` for a recording that is still waiting or being transcribed does nothing. In a group, if the recording is deleted before its turn is over, nothing is posted: Telegram refuses the reply and the job is dropped. In a private chat the transcript is sent anyway. When Telegram's flood control asks to wait, the bot waits and sends the reply once more.
+**Queue.** One recording is transcribed at a time and the rest wait. A job is written to SQLite when it is accepted and deleted after it has been answered or has failed, so after a restart the waiting recordings are picked up again. The job also counts how many times work on it has started. One that was started twice and never finished (it crashes the process, or two restarts in a row cut it off) is dropped at the next start: the recording gets 🤷, and a private chat is told that something broke. Each job keeps the settings it was accepted with. Asking again with `/text` for a recording that is still waiting or being transcribed does nothing. In a group, if the recording is deleted before its turn is over, nothing is posted: Telegram refuses the reply and the job is dropped. In a private chat the transcript is sent anyway. When Telegram's flood control asks to wait, the bot waits and sends the reply once more.
 
 **Temporary files.** Each recording is downloaded into its own folder under `DATA_DIR/work`, which is deleted after the reply. A hard crash can leave such a folder behind with someone's audio in it, so the bot empties `work` on every start, before it connects to Telegram.
 
 **Models.** Transcription runs in a worker thread, so the bot keeps answering while it works. The two most recently used models stay loaded, so chats with different settings do not reload a model on every message. `ALLOWED_MODELS` can hide the heavy ones on a small server; a chat that had picked a hidden model gets the first allowed one.
 
-**Stopping.** A transcription that is already running in its thread cannot be interrupted, so the process may take a while to exit. The job stays in the queue and runs again on the next start.
+**Stopping.** A transcription that is already running in its thread cannot be interrupted, so the process may take a while to exit. The job stays in the queue and runs again on the next start, unless it has now been cut off twice.
 
 **Plain text.** The bot sets no default parse mode: a transcript can contain `*`, `_` or `<`, and it is sent exactly as recognised.
 
@@ -130,7 +130,7 @@ src/timbre/
 - Audio and video sent as documents are recognised by their MIME type, or by the file extension when the type is generic (`application/octet-stream`, `application/ogg`). If the length of such a file cannot be read, the 30 minute limit is not applied to it.
 - In a message that mixes languages, a short Ukrainian fragment may come out as Russian.
 - Speed depends on the machine and the model. Larger models are more accurate and slower.
-- A recording that crashes the whole process (for example by running out of memory) is tried again on every start.
+- A recording that crashes the whole process (for example by running out of memory) is tried twice and then dropped.
 
 ## License
 

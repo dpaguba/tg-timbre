@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
@@ -63,3 +64,25 @@ async def test_unreadable_row_is_dropped_without_blocking_the_rest(tmp_path, cap
     assert [record.getMessage() for record in caplog.records] == [
         f"dropped unreadable job row {first.id + 1}"
     ]
+
+
+async def test_attempts_are_stored(tmp_path):
+    store = JobStore(tmp_path / "timbre.db")
+    job = await store.add(JOB)
+
+    await store.update(replace(job, attempts=2))
+
+    assert await store.pending() == [replace(job, attempts=2)]
+
+
+async def test_job_stored_without_attempts_loads_with_none(tmp_path):
+    path = tmp_path / "timbre.db"
+    data = json.loads(JOB.to_json())
+    del data["attempts"]
+    store = JobStore(path)
+    await store.pending()
+    await storage.run(path, "INSERT INTO jobs (data) VALUES (?)", (json.dumps(data),))
+
+    [job] = await store.pending()
+
+    assert job.attempts == 0

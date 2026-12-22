@@ -18,6 +18,9 @@ class JobStore:
         )
         return replace(job, id=rows[0]["id"])
 
+    async def update(self, job: Job) -> None:
+        await storage.run(self._path, "UPDATE jobs SET data = ? WHERE id = ?", (job.to_json(), job.id))
+
     async def pending(self) -> list[Job]:
         rows = await storage.run(self._path, "SELECT id, data FROM jobs ORDER BY id")
         jobs = []
