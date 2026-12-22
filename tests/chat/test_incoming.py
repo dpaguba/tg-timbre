@@ -1,0 +1,62 @@
+import pytest
+
+from tests.fakes import SENT_AT, FakeMessage, make_document, make_media
+from timbre.chat.incoming import Media, job_for, language_of, media_of, refusal
+from timbre.settings.model import ChatSettings
+
+MB = 1024 * 1024
+
+
+@pytest.mark.parametrize("kind", ["voice", "video_note", "audio", "video"])
+def test_each_kind_of_media_is_recognised(kind):
+    message = FakeMessage(**{kind: make_media("some-file", duration=33, size=44)})
+
+    assert media_of(message) == Media("some-file", kind, 33, 44)
+
+
+@pytest.mark.parametrize("mime_type", ["audio/x-m4a", "video/quicktime"])
+def test_audio_document_counts_as_media(mime_type):
+    message = FakeMessage(document=make_document(mime_type, size=44))
+
+    assert media_of(message) == Media("doc-file", "document", None, 44)
+
+
+@pytest.mark.parametrize("mime_type", ["application/pdf", None])
+def test_pdf_is_not_media(mime_type):
+    assert media_of(FakeMessage(document=make_document(mime_type))) is None
+
+
+def test_message_without_attachments_is_not_media():
+    assert media_of(FakeMessage()) is None
+
+
+@pytest.mark.parametrize(
+    ("duration", "size", "reason"),
+    [
+        (1800, 1, None),
+        (1801, 1, "too_long"),
+        (60, 20 * MB, None),
+        (60, 20 * MB + 1, "too_big"),
+        (None, None, None),
+    ],
+)
+def test_refusal(duration, size, reason):
+    assert refusal(Media("file", "audio", duration, size)) == reason
+
+
+def test_language_is_unknown_without_a_sender():
+    message = FakeMessage()
+    message.from_user = None
+
+    assert language_of(message) is None
+
+
+def test_job_takes_the_recording_from_the_target():
+    target = FakeMessage("supergroup", message_id=42, chat_id=-5)
+    settings = ChatSettings(timestamps=True)
+
+    job = job_for(target, Media("some-file", "video_note", 9, 1), settings, "uk")
+
+    assert (job.chat_id, job.message_id, job.file_id) == (-5, 42, "some-file")
+    assert (job.kind, job.duration, job.private) == ("video_note", 9, False)
+    assert (job.lang, job.recorded_at, job.settings) == ("uk", SENT_AT, settings)

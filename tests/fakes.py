@@ -1,6 +1,8 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 from timbre.jobs.job import Job
 from timbre.settings.model import ChatSettings
@@ -89,3 +91,53 @@ def make_job(**overrides) -> Job:
         "settings": ChatSettings(),
     }
     return Job(**(fields | overrides))
+
+
+SENT_AT = datetime(2026, 12, 22, 13, 5, tzinfo=UTC)
+
+
+def make_media(file_id: str = "voice-file", duration: int = 12, size: int = 1000) -> SimpleNamespace:
+    return SimpleNamespace(file_id=file_id, duration=duration, file_size=size)
+
+
+def make_document(mime_type: str | None, file_id: str = "doc-file", size: int = 1000) -> SimpleNamespace:
+    return SimpleNamespace(file_id=file_id, mime_type=mime_type, file_size=size)
+
+
+class FakeMessage:
+    def __init__(self, chat_type: str = "private", message_id: int = 7, **fields: Any) -> None:
+        self.chat = SimpleNamespace(id=fields.pop("chat_id", 100), type=chat_type)
+        self.message_id = message_id
+        self.date = SENT_AT
+        self.from_user = SimpleNamespace(language_code=fields.pop("language", "en"))
+        self.voice = fields.pop("voice", None)
+        self.video_note = fields.pop("video_note", None)
+        self.audio = fields.pop("audio", None)
+        self.video = fields.pop("video", None)
+        self.document = fields.pop("document", None)
+        self.reply_to_message = fields.pop("reply_to_message", None)
+        assert not fields, f"unknown message fields: {sorted(fields)}"
+        self.calls: list[tuple[str, tuple, dict]] = []
+
+    def __getattr__(self, name: str):
+        if not name.startswith(("reply", "answer", "react")):
+            raise AttributeError(name)
+
+        async def record(*args, **kwargs):
+            self.calls.append((name, args, kwargs))
+
+        return record
+
+    def names(self) -> list[str]:
+        return [name for name, _, _ in self.calls]
+
+    def replies(self) -> list[str]:
+        return [args[0] for name, args, _ in self.calls if name == "reply"]
+
+
+class FakeWorker:
+    def __init__(self) -> None:
+        self.jobs: list[Job] = []
+
+    async def submit(self, job: Job) -> None:
+        self.jobs.append(job)
