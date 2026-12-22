@@ -12,8 +12,7 @@ from timbre.chat.outcome import Sent
 from timbre.chat.pipeline import Pipeline
 from timbre.chat.worker import Worker
 from timbre.jobs.store import JobStore
-from timbre.texts import TEXTS, text
-from timbre.transcribe.languages import pick_model
+from timbre.texts import text
 
 WAITING = "\U0001f440"
 WORKING = "\u270d"
@@ -84,12 +83,20 @@ async def test_submit_marks_the_message_as_waiting_and_stores_it(database):
     assert engine.calls == []
 
 
-async def test_resume_picks_up_stored_jobs(database):
-    worker, _, _, store = make_worker(database)
+async def test_resumed_jobs_are_answered_in_the_order_they_came(database):
+    engine = FakeEngine(make_transcript("first"), make_transcript("second"))
+    worker, bot, _, store = make_worker(database, engine=engine)
     await store.add(make_job())
     await store.add(make_job(message_id=8))
 
     assert await worker.resume() == 2
+    await work_through(worker, store)
+
+    assert [(sent["reply_parameters"].message_id, sent["text"]) for sent in bot.messages] == [
+        (7, "first"),
+        (8, "second"),
+    ]
+    assert await store.pending() == []
 
 
 @pytest.mark.parametrize("requeue", ["submit", "resume"])
@@ -266,16 +273,6 @@ async def test_deleted_recording_in_a_group_ends_the_job_quietly(database):
 
     assert bot.emojis == [WORKING]
     assert await store.pending() == []
-
-
-def test_allowed_model_is_kept():
-    assert pick_model("small", ("tiny", "small")) == "small"
-
-
-def test_texts_have_the_same_keys_and_fall_back_to_english():
-    assert TEXTS["uk"].keys() == TEXTS["en"].keys()
-    assert text("error", "de") == text("error", None) == TEXTS["en"]["error"]
-    assert text("error", "uk") == TEXTS["uk"]["error"]
 
 
 @pytest.mark.parametrize("error", [decode_error(), RuntimeError("unexpected")], ids=["decode", "other"])

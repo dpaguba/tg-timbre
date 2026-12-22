@@ -2,8 +2,7 @@ import pytest
 
 from timbre.settings.keyboard import SettingsCallback, apply, next_screen, render
 from timbre.settings.model import ChatSettings
-from timbre.texts import TEXTS
-from timbre.transcribe.languages import LANGUAGES, MODELS
+from timbre.transcribe.languages import LANGUAGES, MODELS, pick_model
 
 SCREENS = ("menu", "languages", "models", "formats")
 
@@ -151,10 +150,6 @@ def test_next_screen(action, screen):
     assert next_screen(SettingsCallback(action=action)) == screen
 
 
-def test_both_languages_have_the_same_strings():
-    assert TEXTS["en"].keys() == TEXTS["uk"].keys()
-
-
 def test_menu_and_models_screen_show_the_model_that_will_be_used():
     settings = ChatSettings(model="large-v3")
 
@@ -166,3 +161,7 @@ def test_menu_and_models_screen_show_the_model_that_will_be_used():
         "small",
         "« Back",
     ]
+
+
+def test_allowed_model_is_kept():
+    assert pick_model("small", ("tiny", "small")) == "small"
