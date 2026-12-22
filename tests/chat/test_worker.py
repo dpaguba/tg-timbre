@@ -1,12 +1,18 @@
 import asyncio
 import logging
+from contextlib import suppress
 from dataclasses import replace
 
 import pytest
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
+from aiogram.exceptions import (
+    ClientDecodeError,
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramRetryAfter,
+)
 from aiogram.methods import GetFile, SendMessage, SetMessageReaction
 
-from tests.fakes import FakeBot, FakeEngine, make_job, make_transcript
+from tests.fakes import FakeBot, FakeEngine, every_reaction, make_job, make_transcript
 from timbre.chat.worker import Worker
 from timbre.jobs.store import JobStore
 from timbre.settings.model import ChatSettings
@@ -343,7 +349,7 @@ async def test_group_failures_only_react(database):
 
 async def test_failed_reaction_does_not_stop_the_reply(database):
     error = TelegramBadRequest(SetMessageReaction(chat_id=1, message_id=1), "Bad Request: REACTION_INVALID")
-    worker, bot, _, _ = make_worker(database, bot=FakeBot(reaction_error=error))
+    worker, bot, _, _ = make_worker(database, bot=FakeBot(reaction_errors=every_reaction(error)))
 
     await worker.process(make_job())
 
@@ -479,12 +485,61 @@ def test_texts_have_the_same_keys_and_fall_back_to_english():
     assert text("error", "uk") == TEXTS["uk"]["error"]
 
 
-async def test_a_recording_that_failed_to_queue_can_be_sent_again(database):
-    worker, bot, _, _ = make_worker(database, bot=FakeBot(reaction_error=RuntimeError("network down")))
+def decode_error():
+    return ClientDecodeError("Failed to decode object", ValueError("not json"), "<html>502</html>")
 
-    with pytest.raises(RuntimeError):
+
+async def work_through(worker, store):
+    task = asyncio.create_task(worker.run())
+    try:
+        async with asyncio.timeout(5):
+            while await store.pending():
+                await asyncio.sleep(0.01)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+@pytest.mark.parametrize("error", [decode_error(), RuntimeError("unexpected")], ids=["decode", "other"])
+async def test_a_recording_whose_waiting_mark_failed_is_queued_once(database, error):
+    bot = FakeBot(reaction_errors={WAITING: error})
+    worker, _, _, store = make_worker(database, bot=bot)
+
+    with suppress(RuntimeError):
         await worker.submit(make_job())
-    bot.reaction_error = None
     await worker.submit(make_job())
 
-    assert bot.emojis == [WAITING, WAITING]
+    assert len(await store.pending()) == 1
+    await work_through(worker, store)
+    assert [sent["text"] for sent in bot.messages] == ["hello there"]
+
+
+async def test_a_failed_done_mark_leaves_only_the_transcript(database):
+    bot = FakeBot(reaction_errors={DONE: decode_error()})
+    worker, _, _, store = make_worker(database, bot=bot)
+    job = await store.add(make_job())
+
+    await worker.process(job)
+
+    assert [sent["text"] for sent in bot.messages] == ["hello there"]
+    assert bot.emojis == [WORKING, DONE]
+    assert await store.pending() == []
+
+
+async def test_failed_marks_do_not_keep_a_failed_job(database):
+    bot = FakeBot(reaction_errors={WORKING: decode_error(), FAILED: decode_error()})
+    worker, _, _, store = make_worker(database, bot=bot, engine=FakeEngine(RuntimeError("boom")))
+    job = await store.add(make_job())
+
+    await worker.process(job)
+
+    assert [sent["text"] for sent in bot.messages] == [text("error", "en")]
+    assert await store.pending() == []
+
+
+async def test_a_failed_mark_does_not_stop_the_start(database):
+    worker, _, _, store = make_worker(database, bot=FakeBot(reaction_errors=every_reaction(decode_error())))
+    await store.add(make_job(attempts=2))
+    await store.add(make_job(message_id=8))
+
+    assert await worker.resume() == 1

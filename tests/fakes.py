@@ -1,12 +1,17 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from timbre.chat.outgoing import DONE, FAILED, WAITING, WORKING
 from timbre.jobs.job import Job
 from timbre.settings.model import ChatSettings
 from timbre.transcribe.transcript import Segment, Transcript
+
+
+def every_reaction(error: Exception) -> dict[str, Exception]:
+    return dict.fromkeys((WAITING, WORKING, DONE, FAILED), error)
 
 
 class FakeBot:
@@ -14,13 +19,13 @@ class FakeBot:
         self,
         media: bytes = b"audio",
         download_error: BaseException | None = None,
-        reaction_error: Exception | None = None,
+        reaction_errors: Mapping[str, Exception] | None = None,
         send_error: Exception | None = None,
         send_errors: Sequence[Exception] = (),
     ) -> None:
         self.media = media
         self.download_error = download_error
-        self.reaction_error = reaction_error
+        self.reaction_errors = dict(reaction_errors or {})
         self.send_error = send_error
         self.send_errors = list(send_errors)
         self.downloads: list[tuple[str, Path]] = []
@@ -39,9 +44,10 @@ class FakeBot:
         Path(destination).write_bytes(self.media)
 
     async def set_message_reaction(self, chat_id, message_id, reaction):
-        self.reactions.append((chat_id, message_id, reaction[0].emoji if reaction else None))
-        if self.reaction_error:
-            raise self.reaction_error
+        emoji = reaction[0].emoji if reaction else None
+        self.reactions.append((chat_id, message_id, emoji))
+        if emoji in self.reaction_errors:
+            raise self.reaction_errors[emoji]
 
     def _fail_to_send(self):
         if self.send_errors:

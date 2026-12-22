@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramRetryAfter
+from aiogram.exceptions import AiogramError, TelegramBadRequest, TelegramRetryAfter
 from aiogram.types import FSInputFile, ReactionTypeEmoji, ReplyParameters
 
 from timbre.jobs.job import Job
@@ -21,7 +21,7 @@ async def react(bot: Bot, chat_id: int, message_id: int, emoji: str | None) -> N
     reaction = [ReactionTypeEmoji(emoji=emoji)] if emoji else []
     try:
         await bot.set_message_reaction(chat_id=chat_id, message_id=message_id, reaction=reaction)
-    except TelegramAPIError as error:
+    except AiogramError as error:
         log.warning("reaction refused in chat %s: %s", chat_id, error)
 
 

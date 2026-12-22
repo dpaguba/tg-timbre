@@ -64,11 +64,13 @@ class Worker:
         self._accepted.add(key)
         try:
             stored = await self._jobs.add(job)
-            await react(self._bot, stored.chat_id, stored.message_id, WAITING)
         except BaseException:
             self._accepted.discard(key)
             raise
-        self._queue.put_nowait(stored)
+        try:
+            await react(self._bot, stored.chat_id, stored.message_id, WAITING)
+        finally:
+            self._queue.put_nowait(stored)
 
     async def resume(self) -> int:
         resumed = 0
@@ -115,7 +117,6 @@ class Worker:
                     if duration > MAX_DURATION:
                         raise Refusal("too_long")
                 await self._answer(job, model, path)
-            await react(self._bot, job.chat_id, job.message_id, DONE)
         except Refusal as refusal:
             await self._fail(job, refusal.key)
         except Exception as error:
@@ -125,6 +126,8 @@ class Worker:
                 return
             log.exception("job %s failed", job.id)
             await self._fail(job, "error")
+        else:
+            await react(self._bot, job.chat_id, job.message_id, DONE)
         await self._jobs.remove(job.id)
         log.info(
             "chat=%s model=%s audio=%s spent=%.1fs",

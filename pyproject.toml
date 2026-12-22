@@ -36,7 +36,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "C4", "PTH", "ASYNC", "PL
 "src/timbre/transcribe/languages.py" = ["RUF001"]
 "src/timbre/transcribe/engine.py" = ["PLC0415"]
 "src/timbre/export/files.py" = ["PLC0415"]
-"tests/**" = ["PLR2004", "ASYNC240"]
+"tests/**" = ["PLR2004", "ASYNC110", "ASYNC240"]
 
 [dependency-groups]
 dev = [
