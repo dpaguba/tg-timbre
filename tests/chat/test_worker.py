@@ -96,9 +96,9 @@ async def test_recording_being_transcribed_is_not_taken_twice(database):
     worker, bot, _, store = make_worker(database)
 
     class ResubmittingBot(FakeBot):
-        async def download(self, file_id, destination):
+        async def download(self, file_id, destination, **options):
             await worker.submit(make_job())
-            await super().download(file_id, destination)
+            await super().download(file_id, destination, **options)
 
     worker._bot = bot = ResubmittingBot()
     await worker.submit(make_job())
@@ -308,6 +308,15 @@ async def test_document_of_exactly_thirty_minutes_is_transcribed(database, monke
     await worker.process(make_job(kind="document", duration=None))
 
     assert len(engine.calls) == 1
+
+
+async def test_download_has_time_for_twenty_megabytes(database):
+    worker, bot, _, _ = make_worker(database)
+
+    await worker.process(make_job())
+
+    [(_, _, options)] = bot.downloads
+    assert options["timeout"] == 300
 
 
 async def test_too_big_download_is_explained_in_private(database):

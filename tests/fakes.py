@@ -28,7 +28,7 @@ class FakeBot:
         self.reaction_errors = dict(reaction_errors or {})
         self.send_error = send_error
         self.send_errors = list(send_errors)
-        self.downloads: list[tuple[str, Path]] = []
+        self.downloads: list[tuple[str, Path, dict]] = []
         self.reactions: list[tuple[int, int, str | None]] = []
         self.messages: list[dict] = []
         self.documents: list[dict] = []
@@ -37,8 +37,8 @@ class FakeBot:
     def emojis(self) -> list[str | None]:
         return [emoji for _, _, emoji in self.reactions]
 
-    async def download(self, file_id, destination):
-        self.downloads.append((file_id, Path(destination)))
+    async def download(self, file_id, destination, **options):
+        self.downloads.append((file_id, Path(destination), options))
         if self.download_error:
             raise self.download_error
         Path(destination).write_bytes(self.media)

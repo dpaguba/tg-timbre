@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 
-from timbre.chat.limits import MAX_DURATION, MAX_MESSAGE
+from timbre.chat.limits import DOWNLOAD_TIMEOUT, MAX_DURATION, MAX_MESSAGE
 from timbre.chat.outgoing import (
     DONE,
     FAILED,
@@ -140,7 +140,7 @@ class Worker:
     async def _download(self, job: Job, folder: Path) -> Path:
         path = folder / "media"
         try:
-            await self._bot.download(job.file_id, destination=path)
+            await self._bot.download(job.file_id, destination=path, timeout=DOWNLOAD_TIMEOUT)
         except TelegramBadRequest as error:
             if "too big" not in error.message.lower():
                 raise
