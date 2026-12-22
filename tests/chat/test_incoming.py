@@ -1,3 +1,6 @@
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
 import pytest
 
 from tests.fakes import SENT_AT, FakeMessage, make_document, make_media
@@ -97,3 +100,12 @@ def test_job_takes_the_recording_from_the_target():
     assert (job.chat_id, job.message_id, job.file_id) == (-5, 42, "some-file")
     assert (job.kind, job.duration, job.private) == ("video_note", 9, False)
     assert (job.lang, job.recorded_at, job.settings) == ("uk", SENT_AT, settings)
+
+
+def test_forwarded_recording_keeps_the_time_it_was_sent_first():
+    first_sent = datetime(2026, 12, 15, 9, 30, tzinfo=UTC)
+    target = FakeMessage(forward_origin=SimpleNamespace(date=first_sent))
+
+    job = job_for(target, Media("some-file", "voice", 9, 1), ChatSettings(), "uk")
+
+    assert job.recorded_at == first_sent

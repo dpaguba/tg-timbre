@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import PurePath
 
 from aiogram import F
@@ -59,6 +60,10 @@ def language_of(message: Message) -> str | None:
     return message.from_user.language_code if message.from_user else None
 
 
+def recorded_at(message: Message) -> datetime:
+    return message.forward_origin.date if message.forward_origin else message.date
+
+
 def job_for(target: Message, media: Media, settings: ChatSettings, lang: str | None) -> Job:
     return Job(
         chat_id=target.chat.id,
@@ -68,6 +73,6 @@ def job_for(target: Message, media: Media, settings: ChatSettings, lang: str | N
         duration=media.duration,
         private=target.chat.type == ChatType.PRIVATE,
         lang=lang,
-        recorded_at=target.date,
+        recorded_at=recorded_at(target),
         settings=settings,
     )
