@@ -67,3 +67,13 @@ async def test_private_pdf_gets_a_hint(tmp_path):
 
     assert worker.jobs == []
     assert message.replies() == [text("send_voice", "en")]
+
+
+async def test_private_gif_gets_a_hint(tmp_path):
+    worker = FakeWorker()
+    message = FakeMessage(animation=make_media(), document=make_document("video/mp4"))
+
+    await on_private_media(message, worker, make_store(tmp_path))
+
+    assert worker.jobs == []
+    assert message.replies() == [text("send_voice", "en")]

@@ -23,6 +23,8 @@ class Media:
 
 
 def media_of(message: Message) -> Media | None:
+    if message.animation:
+        return None
     for kind in TIMED_KINDS:
         if attachment := getattr(message, kind):
             return Media(attachment.file_id, kind, attachment.duration, attachment.file_size)

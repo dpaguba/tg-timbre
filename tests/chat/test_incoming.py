@@ -26,6 +26,12 @@ def test_pdf_is_not_media(mime_type):
     assert media_of(FakeMessage(document=make_document(mime_type))) is None
 
 
+def test_animation_is_not_media():
+    message = FakeMessage(animation=make_media(), document=make_document("video/mp4"))
+
+    assert media_of(message) is None
+
+
 def test_message_without_attachments_is_not_media():
     assert media_of(FakeMessage()) is None
 

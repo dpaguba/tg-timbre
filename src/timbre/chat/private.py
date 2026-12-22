@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from aiogram import F, Router
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.types import FSInputFile, Message
 
 from timbre.chat.incoming import IN_PRIVATE, job_for, language_of, media_of, refusal
@@ -34,6 +34,7 @@ async def on_private_media(message: Message, worker: Worker, settings_store: Set
     await worker.submit(job_for(message, media, settings, language))
 
 
+@router.message(Command("text"))
 @router.message(F.text & ~F.text.startswith("/"))
 async def on_private_text(message: Message) -> None:
     await message.reply(text("send_voice", language_of(message)))

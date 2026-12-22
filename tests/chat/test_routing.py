@@ -84,6 +84,16 @@ async def test_private_plain_text_is_answered_with_a_hint(tmp_path):
     assert [method.text for method in bot.sent] == [text("send_voice", "en")]
 
 
+@pytest.mark.parametrize("command", ["/text", "/text@GetTimbreBot"])
+async def test_private_text_command_is_answered_with_a_hint(tmp_path, command):
+    bot = RoutingBot()
+
+    _, worker = await route(tmp_path, make_message(bot, "private", text=command))
+
+    assert worker.jobs == []
+    assert [method.text for method in bot.sent] == [text("send_voice", "en")]
+
+
 @pytest.mark.parametrize(
     ("chat_type", "body"),
     [("private", "/settings"), ("group", "/start"), ("group", "hi"), ("group", "/settings")],
