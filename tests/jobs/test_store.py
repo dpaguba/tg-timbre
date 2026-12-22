@@ -22,13 +22,12 @@ JOB = Job(
 )
 
 
-async def test_jobs_come_back_oldest_first_with_their_settings(tmp_path):
-    path = tmp_path / "data" / "timbre.db"
+async def test_jobs_come_back_oldest_first_with_their_settings(database):
     second = replace(JOB, message_id=8, kind="audio", duration=None, lang=None, private=True)
 
-    first_added = await JobStore(path).add(JOB)
-    second_added = await JobStore(path).add(second)
-    pending = await JobStore(path).pending()
+    first_added = await JobStore(database).add(JOB)
+    second_added = await JobStore(database).add(second)
+    pending = await JobStore(database).pending()
 
     assert first_added.id is not None
     assert pending == [replace(JOB, id=first_added.id), replace(second, id=second_added.id)]
@@ -36,8 +35,8 @@ async def test_jobs_come_back_oldest_first_with_their_settings(tmp_path):
     assert pending[0].recorded_at.utcoffset() == timedelta(hours=2)
 
 
-async def test_removed_job_is_gone(tmp_path):
-    store = JobStore(tmp_path / "timbre.db")
+async def test_removed_job_is_gone(database):
+    store = JobStore(database)
     first = await store.add(JOB)
     second = await store.add(JOB)
 
@@ -50,24 +49,23 @@ async def test_removed_job_is_gone(tmp_path):
     "broken",
     ["not json secret", "[]", "{}", '{"recorded_at": 5}', JOB.to_json().replace("chat_id", "secret")],
 )
-async def test_unreadable_row_is_dropped_without_blocking_the_rest(tmp_path, caplog, broken):
-    path = tmp_path / "timbre.db"
-    store = JobStore(path)
+async def test_unreadable_row_is_dropped_without_blocking_the_rest(database, caplog, broken):
+    store = JobStore(database)
     first = await store.add(JOB)
-    await storage.run(path, "INSERT INTO jobs (data) VALUES (?)", (broken,))
+    await storage.run(database, "INSERT INTO jobs (data) VALUES (?)", (broken,))
     last = await store.add(JOB)
 
     assert await store.pending() == [first, last]
 
-    rows = await storage.run(path, "SELECT id FROM jobs ORDER BY id")
+    rows = await storage.run(database, "SELECT id FROM jobs ORDER BY id")
     assert [row["id"] for row in rows] == [first.id, last.id]
     assert [record.getMessage() for record in caplog.records] == [
         f"dropped unreadable job row {first.id + 1}"
     ]
 
 
-async def test_attempts_are_stored(tmp_path):
-    store = JobStore(tmp_path / "timbre.db")
+async def test_attempts_are_stored(database):
+    store = JobStore(database)
     job = await store.add(JOB)
 
     await store.update(replace(job, attempts=2))
@@ -75,13 +73,11 @@ async def test_attempts_are_stored(tmp_path):
     assert await store.pending() == [replace(job, attempts=2)]
 
 
-async def test_job_stored_without_attempts_loads_with_none(tmp_path):
-    path = tmp_path / "timbre.db"
+async def test_job_stored_without_attempts_loads_with_none(database):
     data = json.loads(JOB.to_json())
     del data["attempts"]
-    store = JobStore(path)
-    await store.pending()
-    await storage.run(path, "INSERT INTO jobs (data) VALUES (?)", (json.dumps(data),))
+    store = JobStore(database)
+    await storage.run(database, "INSERT INTO jobs (data) VALUES (?)", (json.dumps(data),))
 
     [job] = await store.pending()
 

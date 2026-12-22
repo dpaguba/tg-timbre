@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import sqlite3
+from contextlib import closing
 from types import SimpleNamespace
 
 import pytest
@@ -84,6 +86,14 @@ async def test_resumes_once_then_works_next_to_polling_and_stops_the_worker(tmp_
     assert startup.events == ["get_me", "sync_profile", "resume", "run", "poll", "stopped", "close"]
     assert set(startup.data) == {"worker", "settings_store", "allowed_models"}
     assert startup.data["allowed_models"] == ("tiny",)
+
+
+async def test_creates_the_database_on_start(tmp_path, startup):
+    await app.run(make_settings(tmp_path / "data"))
+
+    with closing(sqlite3.connect(tmp_path / "data" / "timbre.db")) as connection:
+        tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert {"jobs", "settings"} <= tables
 
 
 async def test_logs_how_many_jobs_were_resumed(tmp_path, startup, caplog):

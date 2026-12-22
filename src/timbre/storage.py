@@ -9,14 +9,18 @@ SCHEMA = (
 )
 
 
+def init(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(path)) as connection, connection:
+        for statement in SCHEMA:
+            connection.execute(statement)
+
+
 async def run(path: Path, sql: str, params: tuple = ()) -> list[sqlite3.Row]:
     return await asyncio.to_thread(_execute, path, sql, params)
 
 
 def _execute(path: Path, sql: str, params: tuple) -> list[sqlite3.Row]:
-    path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.row_factory = sqlite3.Row
-        for statement in SCHEMA:
-            connection.execute(statement)
         return connection.execute(sql, params).fetchall()

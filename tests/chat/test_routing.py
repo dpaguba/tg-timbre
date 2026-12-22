@@ -40,8 +40,8 @@ def make_message(bot: RoutingBot, chat_type: str, **fields) -> Message:
     ).as_(bot)
 
 
-async def route(tmp_path, message: Message, auto: bool = False):
-    store, worker = SettingsStore(tmp_path / "timbre.db"), FakeWorker()
+async def route(database, message: Message, auto: bool = False):
+    store, worker = SettingsStore(database), FakeWorker()
     await store.save(100, ChatSettings(auto=auto))
     result = await router.propagate_event(
         "message", message, bot=message.bot, worker=worker, settings_store=store
@@ -51,52 +51,52 @@ async def route(tmp_path, message: Message, auto: bool = False):
 
 @pytest.mark.parametrize("command", ["/text", "/text@GetTimbreBot"])
 @pytest.mark.parametrize("auto", [False, True])
-async def test_text_command_reaches_the_replied_recording(tmp_path, command, auto):
+async def test_text_command_reaches_the_replied_recording(database, command, auto):
     bot = RoutingBot()
     target = make_message(bot, "group", message_id=42, audio=AUDIO)
 
-    _, worker = await route(tmp_path, make_message(bot, "group", text=command, reply_to_message=target), auto)
+    _, worker = await route(database, make_message(bot, "group", text=command, reply_to_message=target), auto)
 
     assert [job.message_id for job in worker.jobs] == [42]
 
 
 @pytest.mark.parametrize(("field", "queued"), [({"voice": VOICE}, 1), ({"audio": AUDIO}, 0)])
-async def test_automatic_mode_leaves_audio_files_alone(tmp_path, field, queued):
+async def test_automatic_mode_leaves_audio_files_alone(database, field, queued):
     bot = RoutingBot()
 
-    _, worker = await route(tmp_path, make_message(bot, "supergroup", **field), auto=True)
+    _, worker = await route(database, make_message(bot, "supergroup", **field), auto=True)
 
     assert len(worker.jobs) == queued
     assert bot.sent == []
 
 
-async def test_group_migration_reaches_the_settings_copy(tmp_path):
+async def test_group_migration_reaches_the_settings_copy(database):
     message = make_message(RoutingBot(), "group", migrate_to_chat_id=-1001)
 
-    await route(tmp_path, message, auto=True)
+    await route(database, message, auto=True)
 
-    assert await SettingsStore(tmp_path / "timbre.db").get(-1001) == ChatSettings(auto=True)
+    assert await SettingsStore(database).get(-1001) == ChatSettings(auto=True)
 
 
-async def test_private_audio_is_queued(tmp_path):
-    _, worker = await route(tmp_path, make_message(RoutingBot(), "private", audio=AUDIO))
+async def test_private_audio_is_queued(database):
+    _, worker = await route(database, make_message(RoutingBot(), "private", audio=AUDIO))
 
     assert [job.file_id for job in worker.jobs] == ["audio-file"]
 
 
-async def test_private_plain_text_is_answered_with_a_hint(tmp_path):
+async def test_private_plain_text_is_answered_with_a_hint(database):
     bot = RoutingBot()
 
-    await route(tmp_path, make_message(bot, "private", text="hi"))
+    await route(database, make_message(bot, "private", text="hi"))
 
     assert [method.text for method in bot.sent] == [text("send_voice", "en")]
 
 
 @pytest.mark.parametrize("command", ["/text", "/text@GetTimbreBot"])
-async def test_private_text_command_is_answered_with_a_hint(tmp_path, command):
+async def test_private_text_command_is_answered_with_a_hint(database, command):
     bot = RoutingBot()
 
-    _, worker = await route(tmp_path, make_message(bot, "private", text=command))
+    _, worker = await route(database, make_message(bot, "private", text=command))
 
     assert worker.jobs == []
     assert [method.text for method in bot.sent] == [text("send_voice", "en")]
@@ -106,10 +106,10 @@ async def test_private_text_command_is_answered_with_a_hint(tmp_path, command):
     ("chat_type", "body"),
     [("group", "/start"), ("group", "hi")],
 )
-async def test_other_messages_are_left_for_later_handlers(tmp_path, chat_type, body):
+async def test_other_messages_are_left_for_later_handlers(database, chat_type, body):
     bot = RoutingBot()
 
-    result, worker = await route(tmp_path, make_message(bot, chat_type, text=body))
+    result, worker = await route(database, make_message(bot, chat_type, text=body))
 
     assert result is UNHANDLED
     assert worker.jobs == []

@@ -7,8 +7,8 @@ from timbre.settings.store import SettingsStore
 from timbre.texts import text
 
 
-def make_store(tmp_path) -> SettingsStore:
-    return SettingsStore(tmp_path / "timbre.db")
+def make_store(database) -> SettingsStore:
+    return SettingsStore(database)
 
 
 async def test_start_sends_the_cover_with_the_welcome_text():
@@ -23,8 +23,8 @@ async def test_start_sends_the_cover_with_the_welcome_text():
     assert kwargs["caption"] == text("start", "en")
 
 
-async def test_private_voice_is_submitted_with_chat_settings(tmp_path):
-    store, worker = make_store(tmp_path), FakeWorker()
+async def test_private_voice_is_submitted_with_chat_settings(database):
+    store, worker = make_store(database), FakeWorker()
     settings = ChatSettings(languages=("uk",), timestamps=True)
     await store.save(100, settings)
     message = FakeMessage(voice=make_media())
@@ -49,31 +49,31 @@ async def test_private_text_gets_a_hint():
     ("media", "key"),
     [(make_media(duration=1801), "too_long"), (make_media(size=20 * 1024 * 1024 + 1), "too_big")],
 )
-async def test_private_too_long_is_refused_without_queueing(tmp_path, media, key):
+async def test_private_too_long_is_refused_without_queueing(database, media, key):
     worker = FakeWorker()
     message = FakeMessage(audio=media)
 
-    await on_private_media(message, worker, make_store(tmp_path))
+    await on_private_media(message, worker, make_store(database))
 
     assert worker.jobs == []
     assert message.replies() == [text(key, "en")]
 
 
-async def test_private_pdf_gets_a_hint(tmp_path):
+async def test_private_pdf_gets_a_hint(database):
     worker = FakeWorker()
     message = FakeMessage(document=make_document("application/pdf"))
 
-    await on_private_media(message, worker, make_store(tmp_path))
+    await on_private_media(message, worker, make_store(database))
 
     assert worker.jobs == []
     assert message.replies() == [text("send_voice", "en")]
 
 
-async def test_private_gif_gets_a_hint(tmp_path):
+async def test_private_gif_gets_a_hint(database):
     worker = FakeWorker()
     message = FakeMessage(animation=make_media(), document=make_document("video/mp4"))
 
-    await on_private_media(message, worker, make_store(tmp_path))
+    await on_private_media(message, worker, make_store(database))
 
     assert worker.jobs == []
     assert message.replies() == [text("send_voice", "en")]

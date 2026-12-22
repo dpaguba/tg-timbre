@@ -19,19 +19,19 @@ DONE = "\U0001f44d"
 FAILED = "\U0001f937"
 
 
-def make_worker(tmp_path, bot=None, engine=None, allowed=("tiny", "small")):
+def make_worker(database, bot=None, engine=None, allowed=("tiny", "small")):
     bot = bot or FakeBot()
     engine = engine or FakeEngine()
-    store = JobStore(tmp_path / "timbre.db")
-    return Worker(bot, engine, store, allowed, tmp_path / "work"), bot, engine, store
+    store = JobStore(database)
+    return Worker(bot, engine, store, allowed, database.parent / "work"), bot, engine, store
 
 
 def too_big_error():
     return TelegramBadRequest(GetFile(file_id="voice-file"), "Bad Request: file is too big")
 
 
-async def test_short_transcript_is_sent_as_a_reply(tmp_path):
-    worker, bot, _, _ = make_worker(tmp_path)
+async def test_short_transcript_is_sent_as_a_reply(database):
+    worker, bot, _, _ = make_worker(database)
 
     await worker.process(make_job())
 
@@ -43,16 +43,16 @@ async def test_short_transcript_is_sent_as_a_reply(tmp_path):
     assert bot.documents == []
 
 
-async def test_reactions_go_working_then_done(tmp_path):
-    worker, bot, _, _ = make_worker(tmp_path)
+async def test_reactions_go_working_then_done(database):
+    worker, bot, _, _ = make_worker(database)
 
     await worker.process(make_job())
 
     assert bot.reactions == [(100, 7, WORKING), (100, 7, DONE)]
 
 
-async def test_submit_marks_the_message_as_waiting_and_stores_it(tmp_path):
-    worker, bot, engine, store = make_worker(tmp_path)
+async def test_submit_marks_the_message_as_waiting_and_stores_it(database):
+    worker, bot, engine, store = make_worker(database)
 
     await worker.submit(make_job())
 
@@ -62,8 +62,8 @@ async def test_submit_marks_the_message_as_waiting_and_stores_it(tmp_path):
     assert engine.calls == []
 
 
-async def test_resume_picks_up_stored_jobs(tmp_path):
-    worker, _, _, store = make_worker(tmp_path)
+async def test_resume_picks_up_stored_jobs(database):
+    worker, _, _, store = make_worker(database)
     await store.add(make_job())
     await store.add(make_job(message_id=8))
 
@@ -71,8 +71,8 @@ async def test_resume_picks_up_stored_jobs(tmp_path):
 
 
 @pytest.mark.parametrize("requeue", ["submit", "resume"])
-async def test_recording_already_in_the_queue_is_not_taken_twice(tmp_path, requeue):
-    worker, bot, _, store = make_worker(tmp_path)
+async def test_recording_already_in_the_queue_is_not_taken_twice(database, requeue):
+    worker, bot, _, store = make_worker(database)
     if requeue == "resume":
         await store.add(make_job())
         await worker.resume()
@@ -86,8 +86,8 @@ async def test_recording_already_in_the_queue_is_not_taken_twice(tmp_path, reque
     assert len(await store.pending()) == 1
 
 
-async def test_recording_being_transcribed_is_not_taken_twice(tmp_path):
-    worker, bot, _, store = make_worker(tmp_path)
+async def test_recording_being_transcribed_is_not_taken_twice(database):
+    worker, bot, _, store = make_worker(database)
 
     class ResubmittingBot(FakeBot):
         async def download(self, file_id, destination):
@@ -104,8 +104,8 @@ async def test_recording_being_transcribed_is_not_taken_twice(tmp_path):
     assert await store.pending() == []
 
 
-async def test_same_message_id_in_another_chat_is_taken(tmp_path):
-    worker, _, _, store = make_worker(tmp_path)
+async def test_same_message_id_in_another_chat_is_taken(database):
+    worker, _, _, store = make_worker(database)
 
     await worker.submit(make_job())
     await worker.submit(make_job(chat_id=200))
@@ -114,9 +114,9 @@ async def test_same_message_id_in_another_chat_is_taken(tmp_path):
 
 
 @pytest.mark.parametrize("failure", [None, RuntimeError("boom"), asyncio.CancelledError()])
-async def test_finished_recording_can_be_asked_for_again(tmp_path, failure):
+async def test_finished_recording_can_be_asked_for_again(database, failure):
     engine = FakeEngine(failure or make_transcript("hi"))
-    worker, _, _, store = make_worker(tmp_path, engine=engine)
+    worker, _, _, store = make_worker(database, engine=engine)
     await worker.submit(make_job())
     [job] = await store.pending()
     try:
@@ -129,7 +129,7 @@ async def test_finished_recording_can_be_asked_for_again(tmp_path, failure):
     assert len(await store.pending()) == 1
 
 
-async def test_attempt_is_stored_before_transcription(tmp_path):
+async def test_attempt_is_stored_before_transcription(database):
     seen = []
 
     class PeekingEngine(FakeEngine):
@@ -138,7 +138,7 @@ async def test_attempt_is_stored_before_transcription(tmp_path):
             seen.append(job.attempts)
             return super().transcribe(path, model, languages)
 
-    worker, _, _, store = make_worker(tmp_path, engine=PeekingEngine())
+    worker, _, _, store = make_worker(database, engine=PeekingEngine())
     job = await store.add(make_job())
 
     await worker.process(job)
@@ -147,8 +147,8 @@ async def test_attempt_is_stored_before_transcription(tmp_path):
 
 
 @pytest.mark.parametrize(("private", "replies"), [(True, [text("error", "uk")]), (False, [])])
-async def test_job_that_was_started_twice_is_dropped_on_resume(tmp_path, caplog, private, replies):
-    worker, bot, engine, store = make_worker(tmp_path)
+async def test_job_that_was_started_twice_is_dropped_on_resume(database, caplog, private, replies):
+    worker, bot, engine, store = make_worker(database)
     job = await store.add(make_job(attempts=2, private=private, lang="uk"))
 
     with caplog.at_level(logging.INFO, logger="timbre"):
@@ -163,8 +163,8 @@ async def test_job_that_was_started_twice_is_dropped_on_resume(tmp_path, caplog,
     assert engine.calls == []
 
 
-async def test_dropped_job_can_be_asked_for_again(tmp_path):
-    worker, _, _, store = make_worker(tmp_path)
+async def test_dropped_job_can_be_asked_for_again(database):
+    worker, _, _, store = make_worker(database)
     await store.add(make_job(attempts=2))
     await worker.resume()
 
@@ -173,8 +173,8 @@ async def test_dropped_job_can_be_asked_for_again(tmp_path):
     assert len(await store.pending()) == 1
 
 
-async def test_job_that_was_started_once_is_resumed(tmp_path):
-    worker, bot, _, store = make_worker(tmp_path)
+async def test_job_that_was_started_once_is_resumed(database):
+    worker, bot, _, store = make_worker(database)
     job = await store.add(make_job(attempts=1))
 
     assert await worker.resume() == 1
@@ -208,38 +208,38 @@ async def run_until_removed(worker, store, monkeypatch, failures=()):
         await task
 
 
-async def test_run_works_through_the_queue_in_order_after_a_failure(tmp_path, monkeypatch):
+async def test_run_works_through_the_queue_in_order_after_a_failure(database, monkeypatch):
     engine = FakeEngine(RuntimeError("boom"), make_transcript("second"))
-    worker, bot, _, store = make_worker(tmp_path, engine=engine)
+    worker, bot, _, store = make_worker(database, engine=engine)
 
     await run_until_removed(worker, store, monkeypatch)
 
     assert [sent["text"] for sent in bot.messages] == [text("error", "en"), "second"]
 
 
-async def test_run_survives_a_job_that_escapes_process(tmp_path, monkeypatch):
-    worker, bot, _, store = make_worker(tmp_path)
+async def test_run_survives_a_job_that_escapes_process(database, monkeypatch):
+    worker, bot, _, store = make_worker(database)
 
     await run_until_removed(worker, store, monkeypatch, failures=[OSError("database is locked")])
 
     assert len(bot.messages) == 2
 
 
-async def test_interrupted_job_stays_stored_for_the_next_start(tmp_path):
+async def test_interrupted_job_stays_stored_for_the_next_start(database):
     bot = FakeBot(download_error=asyncio.CancelledError())
-    worker, _, _, store = make_worker(tmp_path, bot=bot)
+    worker, _, _, store = make_worker(database, bot=bot)
     job = await store.add(make_job())
 
     with pytest.raises(asyncio.CancelledError):
         await worker.process(job)
 
     assert await store.pending() == [replace(job, attempts=1)]
-    assert list((tmp_path / "work").iterdir()) == []
+    assert list((database.parent / "work").iterdir()) == []
 
 
-async def test_long_transcript_goes_as_a_file_in_the_chosen_format(tmp_path):
+async def test_long_transcript_goes_as_a_file_in_the_chosen_format(database):
     engine = FakeEngine(make_transcript("a" * 5000))
-    worker, bot, _, _ = make_worker(tmp_path, engine=engine)
+    worker, bot, _, _ = make_worker(database, engine=engine)
 
     await worker.process(make_job(settings=ChatSettings(file_format="docx"), lang="uk"))
 
@@ -252,9 +252,9 @@ async def test_long_transcript_goes_as_a_file_in_the_chosen_format(tmp_path):
     assert bot.emojis == [WORKING, DONE]
 
 
-async def test_timestamps_count_towards_the_message_limit(tmp_path):
+async def test_timestamps_count_towards_the_message_limit(database):
     engine = FakeEngine(make_transcript(*["a" * 39] * 100))
-    worker, bot, _, _ = make_worker(tmp_path, engine=engine)
+    worker, bot, _, _ = make_worker(database, engine=engine)
 
     await worker.process(make_job())
     await worker.process(make_job(settings=ChatSettings(timestamps=True)))
@@ -263,9 +263,9 @@ async def test_timestamps_count_towards_the_message_limit(tmp_path):
     assert [sent["name"] for sent in bot.documents] == ["transcript-2026-12-22-1305.md"]
 
 
-async def test_message_of_exactly_the_limit_is_not_a_file(tmp_path):
+async def test_message_of_exactly_the_limit_is_not_a_file(database):
     engine = FakeEngine(make_transcript("a" * 4096))
-    worker, bot, _, _ = make_worker(tmp_path, engine=engine)
+    worker, bot, _, _ = make_worker(database, engine=engine)
 
     await worker.process(make_job())
 
@@ -273,9 +273,9 @@ async def test_message_of_exactly_the_limit_is_not_a_file(tmp_path):
     assert bot.documents == []
 
 
-async def test_silence_gets_no_speech_reply(tmp_path):
+async def test_silence_gets_no_speech_reply(database):
     engine = FakeEngine(make_transcript("  "))
-    worker, bot, _, _ = make_worker(tmp_path, engine=engine)
+    worker, bot, _, _ = make_worker(database, engine=engine)
 
     await worker.process(make_job())
 
@@ -283,9 +283,9 @@ async def test_silence_gets_no_speech_reply(tmp_path):
     assert bot.emojis == [WORKING, FAILED]
 
 
-async def test_document_over_thirty_minutes_is_refused_after_download(tmp_path, monkeypatch):
+async def test_document_over_thirty_minutes_is_refused_after_download(database, monkeypatch):
     monkeypatch.setattr("timbre.chat.worker.probe_duration", lambda path: 1801.0)
-    worker, bot, engine, _ = make_worker(tmp_path)
+    worker, bot, engine, _ = make_worker(database)
 
     await worker.process(make_job(kind="document", duration=None))
 
@@ -295,17 +295,17 @@ async def test_document_over_thirty_minutes_is_refused_after_download(tmp_path, 
     assert engine.calls == []
 
 
-async def test_document_of_exactly_thirty_minutes_is_transcribed(tmp_path, monkeypatch):
+async def test_document_of_exactly_thirty_minutes_is_transcribed(database, monkeypatch):
     monkeypatch.setattr("timbre.chat.worker.probe_duration", lambda path: 1800.0)
-    worker, _, engine, _ = make_worker(tmp_path)
+    worker, _, engine, _ = make_worker(database)
 
     await worker.process(make_job(kind="document", duration=None))
 
     assert len(engine.calls) == 1
 
 
-async def test_too_big_download_is_explained_in_private(tmp_path):
-    worker, bot, engine, _ = make_worker(tmp_path, bot=FakeBot(download_error=too_big_error()))
+async def test_too_big_download_is_explained_in_private(database):
+    worker, bot, engine, _ = make_worker(database, bot=FakeBot(download_error=too_big_error()))
 
     await worker.process(make_job(lang="uk"))
 
@@ -321,9 +321,9 @@ async def test_too_big_download_is_explained_in_private(tmp_path):
         ("Bad Request: wrong file_id or the file is temporarily unavailable", "error"),
     ],
 )
-async def test_refused_download_is_explained_by_its_reason(tmp_path, message, reason):
+async def test_refused_download_is_explained_by_its_reason(database, message, reason):
     error = TelegramBadRequest(GetFile(file_id="voice-file"), message)
-    worker, bot, _, _ = make_worker(tmp_path, bot=FakeBot(download_error=error))
+    worker, bot, _, _ = make_worker(database, bot=FakeBot(download_error=error))
 
     await worker.process(make_job())
 
@@ -331,9 +331,9 @@ async def test_refused_download_is_explained_by_its_reason(tmp_path, message, re
     assert bot.emojis == [WORKING, FAILED]
 
 
-async def test_group_failures_only_react(tmp_path):
+async def test_group_failures_only_react(database):
     engine = FakeEngine(RuntimeError("boom"))
-    worker, bot, _, _ = make_worker(tmp_path, engine=engine)
+    worker, bot, _, _ = make_worker(database, engine=engine)
 
     await worker.process(make_job(private=False))
 
@@ -341,18 +341,18 @@ async def test_group_failures_only_react(tmp_path):
     assert bot.messages == []
 
 
-async def test_failed_reaction_does_not_stop_the_reply(tmp_path):
+async def test_failed_reaction_does_not_stop_the_reply(database):
     error = TelegramBadRequest(SetMessageReaction(chat_id=1, message_id=1), "Bad Request: REACTION_INVALID")
-    worker, bot, _, _ = make_worker(tmp_path, bot=FakeBot(reaction_error=error))
+    worker, bot, _, _ = make_worker(database, bot=FakeBot(reaction_error=error))
 
     await worker.process(make_job())
 
     assert [sent["text"] for sent in bot.messages] == ["hello there"]
 
 
-async def test_failed_error_reply_still_finishes_the_job(tmp_path):
+async def test_failed_error_reply_still_finishes_the_job(database):
     error = TelegramForbiddenError(SendMessage(chat_id=1, text="x"), "Forbidden: bot was blocked")
-    worker, bot, _, store = make_worker(tmp_path, bot=FakeBot(send_error=error))
+    worker, bot, _, store = make_worker(database, bot=FakeBot(send_error=error))
     job = await store.add(make_job())
 
     await worker.process(job)
@@ -361,11 +361,11 @@ async def test_failed_error_reply_still_finishes_the_job(tmp_path):
     assert bot.emojis == [WORKING, FAILED]
 
 
-async def test_deleted_recording_in_a_group_ends_the_job_quietly(tmp_path, caplog):
+async def test_deleted_recording_in_a_group_ends_the_job_quietly(database, caplog):
     error = TelegramBadRequest(
         SendMessage(chat_id=1, text="x"), "Bad Request: message to be replied not found"
     )
-    worker, bot, _, store = make_worker(tmp_path, bot=FakeBot(send_error=error))
+    worker, bot, _, store = make_worker(database, bot=FakeBot(send_error=error))
     job = await store.add(make_job(private=False))
 
     with caplog.at_level(logging.INFO, logger="timbre"):
@@ -380,8 +380,8 @@ async def test_deleted_recording_in_a_group_ends_the_job_quietly(tmp_path, caplo
     assert "message=7" in record.getMessage()
 
 
-async def test_group_reply_is_not_sent_without_its_recording(tmp_path):
-    worker, bot, _, _ = make_worker(tmp_path)
+async def test_group_reply_is_not_sent_without_its_recording(database):
+    worker, bot, _, _ = make_worker(database)
 
     await worker.process(make_job(private=False))
 
@@ -404,8 +404,8 @@ def naps(monkeypatch):
     return slept
 
 
-async def test_flood_control_delays_the_transcript(tmp_path, naps):
-    worker, bot, _, _ = make_worker(tmp_path, bot=FakeBot(send_errors=[flood_error()]))
+async def test_flood_control_delays_the_transcript(database, naps):
+    worker, bot, _, _ = make_worker(database, bot=FakeBot(send_errors=[flood_error()]))
 
     await worker.process(make_job())
 
@@ -414,10 +414,10 @@ async def test_flood_control_delays_the_transcript(tmp_path, naps):
     assert bot.emojis == [WORKING, DONE]
 
 
-async def test_flood_control_delays_the_file(tmp_path, naps):
+async def test_flood_control_delays_the_file(database, naps):
     engine = FakeEngine(make_transcript("a" * 5000))
     bot = FakeBot(send_errors=[flood_error()])
-    worker, _, _, _ = make_worker(tmp_path, bot=bot, engine=engine)
+    worker, _, _, _ = make_worker(database, bot=bot, engine=engine)
 
     await worker.process(make_job())
 
@@ -426,9 +426,9 @@ async def test_flood_control_delays_the_file(tmp_path, naps):
     assert bot.emojis == [WORKING, DONE]
 
 
-async def test_sending_is_retried_only_once(tmp_path, naps):
+async def test_sending_is_retried_only_once(database, naps):
     bot = FakeBot(send_errors=[flood_error(), flood_error()])
-    worker, _, _, _ = make_worker(tmp_path, bot=bot)
+    worker, _, _, _ = make_worker(database, bot=bot)
 
     await worker.process(make_job())
 
@@ -436,8 +436,8 @@ async def test_sending_is_retried_only_once(tmp_path, naps):
     assert [sent["text"] for sent in bot.messages] == [text("error", "en")]
 
 
-async def test_hidden_model_falls_back_to_first_allowed(tmp_path):
-    worker, _, engine, _ = make_worker(tmp_path)
+async def test_hidden_model_falls_back_to_first_allowed(database):
+    worker, _, engine, _ = make_worker(database)
 
     await worker.process(make_job(settings=ChatSettings(model="large-v3", languages=("uk", "de"))))
 
@@ -450,19 +450,19 @@ def test_allowed_model_is_kept():
     assert pick_model("small", ("tiny", "small")) == "small"
 
 
-async def test_job_and_files_are_cleaned_up_after_failure(tmp_path):
+async def test_job_and_files_are_cleaned_up_after_failure(database):
     engine = FakeEngine(RuntimeError("boom"))
-    worker, _, _, store = make_worker(tmp_path, engine=engine)
+    worker, _, _, store = make_worker(database, engine=engine)
     job = await store.add(make_job())
 
     await worker.process(job)
 
     assert await store.pending() == []
-    assert list((tmp_path / "work").iterdir()) == []
+    assert list((database.parent / "work").iterdir()) == []
 
 
-async def test_each_job_logs_one_line_without_the_transcript(tmp_path, caplog):
-    worker, _, _, _ = make_worker(tmp_path)
+async def test_each_job_logs_one_line_without_the_transcript(database, caplog):
+    worker, _, _, _ = make_worker(database)
 
     with caplog.at_level(logging.INFO, logger="timbre"):
         await worker.process(make_job())
@@ -479,8 +479,8 @@ def test_texts_have_the_same_keys_and_fall_back_to_english():
     assert text("error", "uk") == TEXTS["uk"]["error"]
 
 
-async def test_a_recording_that_failed_to_queue_can_be_sent_again(tmp_path):
-    worker, bot, _, _ = make_worker(tmp_path, bot=FakeBot(reaction_error=RuntimeError("network down")))
+async def test_a_recording_that_failed_to_queue_can_be_sent_again(database):
+    worker, bot, _, _ = make_worker(database, bot=FakeBot(reaction_error=RuntimeError("network down")))
 
     with pytest.raises(RuntimeError):
         await worker.submit(make_job())

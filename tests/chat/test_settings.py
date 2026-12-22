@@ -36,8 +36,8 @@ def menu_message(chat_id: int = 100, chat_type: str = "private") -> Message:
     )
 
 
-async def tap(tmp_path, bot: RoutingBot, action: str, value: str = "", **options) -> SettingsStore:
-    store = SettingsStore(tmp_path / "timbre.db")
+async def tap(database, bot: RoutingBot, action: str, value: str = "", **options) -> SettingsStore:
+    store = SettingsStore(database)
     message = options.get("message")
     query = CallbackQuery(
         id="tap",
@@ -62,8 +62,8 @@ def sent(bot: RoutingBot) -> list[type]:
 
 @pytest.mark.parametrize("chat_type", ["private", "group", "supergroup"])
 @pytest.mark.parametrize("command", ["/settings", "/settings@GetTimbreBot"])
-async def test_settings_command_opens_the_menu(tmp_path, chat_type, command):
-    bot, store = RoutingBot(), SettingsStore(tmp_path / "timbre.db")
+async def test_settings_command_opens_the_menu(database, chat_type, command):
+    bot, store = RoutingBot(), SettingsStore(database)
     await store.save(100, ChatSettings(model="tiny"))
 
     await router.propagate_event(
@@ -80,10 +80,10 @@ async def test_settings_command_opens_the_menu(tmp_path, chat_type, command):
     assert (answer.text, answer.reply_markup) == (body, markup)
 
 
-async def test_tapping_a_language_saves_and_redraws(tmp_path):
+async def test_tapping_a_language_saves_and_redraws(database):
     bot = RoutingBot()
 
-    store = await tap(tmp_path, bot, "language", "uk", message=menu_message(), lang="uk")
+    store = await tap(database, bot, "language", "uk", message=menu_message(), lang="uk")
 
     saved = ChatSettings(languages=("uk",))
     assert await store.get(100) == saved
@@ -93,21 +93,21 @@ async def test_tapping_a_language_saves_and_redraws(tmp_path):
     assert (edit.text, edit.reply_markup) == render("languages", saved, "uk", False, MODELS)
 
 
-async def test_group_settings_are_stored_under_the_group(tmp_path):
+async def test_group_settings_are_stored_under_the_group(database):
     bot = RoutingBot()
 
-    store = await tap(tmp_path, bot, "mode", message=menu_message(-500, "supergroup"))
+    store = await tap(database, bot, "mode", message=menu_message(-500, "supergroup"))
 
     assert await store.get(-500) == ChatSettings(auto=True)
     assert await store.get(2) == ChatSettings()
     assert bot.sent[0].reply_markup == render("menu", ChatSettings(auto=True), "en", True, MODELS)[1]
 
 
-async def test_a_model_that_is_not_allowed_is_not_saved(tmp_path):
+async def test_a_model_that_is_not_allowed_is_not_saved(database):
     bot = RoutingBot()
 
     store = await tap(
-        tmp_path, bot, "model", "large-v3", message=menu_message(), allowed_models=("tiny", "small")
+        database, bot, "model", "large-v3", message=menu_message(), allowed_models=("tiny", "small")
     )
 
     assert await store.get(100) == ChatSettings()
@@ -119,42 +119,42 @@ async def test_a_model_that_is_not_allowed_is_not_saved(tmp_path):
     [None, InaccessibleMessage(chat=Chat(id=100, type="private"), message_id=9, date=0)],
     ids=["missing", "inaccessible"],
 )
-async def test_tap_on_an_unavailable_menu_is_only_answered(tmp_path, message):
+async def test_tap_on_an_unavailable_menu_is_only_answered(database, message):
     bot = RoutingBot()
 
-    store = await tap(tmp_path, bot, "timestamps", message=message)
+    store = await tap(database, bot, "timestamps", message=message)
 
     assert await store.get(100) == ChatSettings()
     assert sent(bot) == [AnswerCallbackQuery]
 
 
-async def test_unchanged_menu_is_still_answered(tmp_path):
+async def test_unchanged_menu_is_still_answered(database):
     bot = RejectingBot("Bad Request: message is not modified")
 
-    await tap(tmp_path, bot, "any_language", message=menu_message())
+    await tap(database, bot, "any_language", message=menu_message())
 
     assert sent(bot) == [EditMessageText, AnswerCallbackQuery]
 
 
-async def test_other_edit_errors_are_not_hidden(tmp_path):
+async def test_other_edit_errors_are_not_hidden(database):
     bot = RejectingBot("Bad Request: chat not found")
 
     with pytest.raises(TelegramBadRequest):
-        await tap(tmp_path, bot, "menu", message=menu_message())
+        await tap(database, bot, "menu", message=menu_message())
 
     assert sent(bot) == [EditMessageText, AnswerCallbackQuery]
 
 
-async def test_a_failed_answer_does_not_hide_the_edit_error(tmp_path):
+async def test_a_failed_answer_does_not_hide_the_edit_error(database):
     bot = RejectingBot("Bad Request: chat not found", answer_fails=True)
 
     with pytest.raises(TelegramBadRequest, match="chat not found"):
-        await tap(tmp_path, bot, "menu", message=menu_message())
+        await tap(database, bot, "menu", message=menu_message())
 
 
-async def test_a_failed_answer_is_logged(tmp_path, caplog):
+async def test_a_failed_answer_is_logged(database, caplog):
     bot = RejectingBot("Bad Request: message is not modified", answer_fails=True)
 
-    await tap(tmp_path, bot, "menu", message=menu_message())
+    await tap(database, bot, "menu", message=menu_message())
 
     assert "query is too old" in caplog.text

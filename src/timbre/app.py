@@ -8,6 +8,7 @@ from aiogram.exceptions import TelegramRetryAfter
 from aiogram.types import User
 from dotenv import load_dotenv
 
+from timbre import storage
 from timbre.chat import router
 from timbre.chat.worker import Worker
 from timbre.config import ConfigError, Settings
@@ -54,6 +55,7 @@ async def run(settings: Settings) -> None:
     dispatcher.include_router(router)
     try:
         delete_contents(workdir)
+        storage.init(database)
         me = await wait_for_telegram(bot)
         await sync_profile(bot)
         log.info("running as @%s with models %s", me.username, ", ".join(settings.allowed_models))
