@@ -14,14 +14,17 @@ from timbre.transcribe.languages import MODELS
 
 
 class RejectingBot(RoutingBot):
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, answer_fails: bool = False) -> None:
         super().__init__()
         self.reason = reason
+        self.answer_fails = answer_fails
 
     async def __call__(self, method, request_timeout=None):
         await super().__call__(method, request_timeout)
         if isinstance(method, EditMessageText):
             raise TelegramBadRequest(method=method, message=self.reason)
+        if isinstance(method, AnswerCallbackQuery) and self.answer_fails:
+            raise TelegramBadRequest(method=method, message="Bad Request: query is too old")
 
 
 def menu_message(chat_id: int = 100, chat_type: str = "private") -> Message:
@@ -138,3 +141,20 @@ async def test_other_edit_errors_are_not_hidden(tmp_path):
 
     with pytest.raises(TelegramBadRequest):
         await tap(tmp_path, bot, "menu", message=menu_message())
+
+    assert sent(bot) == [EditMessageText, AnswerCallbackQuery]
+
+
+async def test_a_failed_answer_does_not_hide_the_edit_error(tmp_path):
+    bot = RejectingBot("Bad Request: chat not found", answer_fails=True)
+
+    with pytest.raises(TelegramBadRequest, match="chat not found"):
+        await tap(tmp_path, bot, "menu", message=menu_message())
+
+
+async def test_a_failed_answer_is_logged(tmp_path, caplog):
+    bot = RejectingBot("Bad Request: message is not modified", answer_fails=True)
+
+    await tap(tmp_path, bot, "menu", message=menu_message())
+
+    assert "query is too old" in caplog.text

@@ -1,13 +1,16 @@
+import logging
 from collections.abc import Sequence
 
 from aiogram import Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from timbre.chat.incoming import IN_GROUP, language_of
 from timbre.settings.keyboard import SettingsCallback, apply, next_screen, render
 from timbre.settings.store import SettingsStore
+
+log = logging.getLogger(__name__)
 
 router = Router(name="settings")
 
@@ -28,23 +31,32 @@ async def on_settings_button(
     settings_store: SettingsStore,
     allowed_models: Sequence[str],
 ) -> None:
-    message = callback.message
-    if isinstance(message, Message):
-        current = await settings_store.get(message.chat.id)
-        settings = apply(current, callback_data, allowed_models)
-        if settings != current:
-            await settings_store.save(message.chat.id, settings)
-        await _redraw(
-            message,
-            *render(
-                next_screen(callback_data),
-                settings,
-                callback.from_user.language_code,
-                _in_group(message),
-                allowed_models,
-            ),
-        )
-    await callback.answer()
+    try:
+        message = callback.message
+        if isinstance(message, Message):
+            current = await settings_store.get(message.chat.id)
+            settings = apply(current, callback_data, allowed_models)
+            if settings != current:
+                await settings_store.save(message.chat.id, settings)
+            await _redraw(
+                message,
+                *render(
+                    next_screen(callback_data),
+                    settings,
+                    callback.from_user.language_code,
+                    _in_group(message),
+                    allowed_models,
+                ),
+            )
+    finally:
+        await _answer(callback)
+
+
+async def _answer(callback: CallbackQuery) -> None:
+    try:
+        await callback.answer()
+    except TelegramAPIError as error:
+        log.warning("callback was not answered: %s", error)
 
 
 async def _redraw(message: Message, body: str, markup: InlineKeyboardMarkup) -> None:
