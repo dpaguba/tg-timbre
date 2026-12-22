@@ -51,10 +51,12 @@ uv run timbre          # or: uv run python -m timbre
 | `MODEL_DIR` | folder for downloaded Whisper models | the default cache |
 | `DEVICE` | `auto`, `cpu` or `cuda` | `auto` |
 | `COMPUTE_TYPE` | CTranslate2 compute type | `int8` |
-| `CPU_THREADS` | threads for transcription, `0` lets the library decide | `0` |
+| `CPU_THREADS` | threads for transcription, `0` means faster-whisper uses 4 | `0` |
 | `ALLOWED_MODELS` | comma-separated models offered in `/settings` | all of them |
 
 A model is downloaded the first time a recording needs it, so that first answer takes longer.
+
+On a 2-core VM set `CPU_THREADS=2`, or `1` when Lootly runs on the same machine.
 
 ## Tests and checks
 
@@ -119,7 +121,7 @@ src/timbre/
 
 **Data.** The database holds chat ids with their settings and the queue of unanswered jobs. Logs have chat ids, model, audio length, time spent and errors, never the text of a transcript.
 
-**Profile.** The bot's public name and descriptions live in `texts.py`. On start the bot compares them with what Telegram has and sends only the ones that changed. The description picture cannot be set through this code: upload `assets/cover.png` by hand in @BotFather (Edit Bot → Edit Description Picture).
+**Profile.** The bot's public name and descriptions live in `texts.py`. On start the bot compares them with what Telegram has and sends only the ones that changed. The description picture cannot be set through this code: upload `assets/cover.png` by hand in @BotFather (Edit Bot → Edit Description Picture). The avatar is set there too: `/setuserpic`, then send `src/timbre/assets/avatar.png`.
 
 ## Limits
 
