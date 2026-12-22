@@ -75,3 +75,36 @@ TEXTS: dict[str, dict[str, str]] = {
 def text(key: str, lang: str | None, **values: object) -> str:
     template = TEXTS["uk" if lang == "uk" else "en"][key]
     return template.format(**values)
+
+
+NAME = "Timbre: voice messages to text"
+
+PROFILE: dict[str, dict[str, str]] = {
+    "en": {
+        "short_description": (
+            "🎙 Turns voice messages, video notes, audio and video into text. Works in groups too."
+        ),
+        "description": (
+            "🎙 Send or forward me a voice message, a video note, an audio file or a video, "
+            "and I'll reply with the text.\n\n"
+            "🌐 I recognise the language myself. If you mix languages in one message, "
+            "each part comes out in the language it was spoken in.\n\n"
+            "⚙️ In /settings: languages, model, file format for long transcripts, timestamps.\n\n"
+            "👥 In a group, reply to a voice message with /text, "
+            "or turn on automatic mode in the group's /settings.\n\n"
+            "Up to 30 minutes and 20 MB per recording."
+        ),
+    },
+    "uk": {
+        "short_description": "🎙 Перетворює голосові, кружечки, аудіо й відео на текст. Працює і в групах.",
+        "description": (
+            "🎙 Надішли або перешли мені голосове, кружечок, аудіо чи відео, і я відповім текстом.\n\n"
+            "🌐 Мову визначаю сам. Якщо в одному повідомленні кілька мов, "
+            "кожну частину запишу тією мовою, якою її сказали.\n\n"
+            "⚙️ У /settings: мови, модель, формат файлу для довгих розшифровок, таймкоди.\n\n"
+            "👥 У групі відповідай на голосове командою /text "
+            "або ввімкни автоматичний режим у /settings групи.\n\n"
+            "До 30 хвилин і 20 MB на запис."
+        ),
+    },
+}
