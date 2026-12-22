@@ -5,7 +5,7 @@ description = "Telegram bot that transcribes voice messages with faster-whisper"
 requires-python = ">=3.13"
 dependencies = [
     "aiogram>=3.34.0",
-    "av>=19.1.0",
+    "av>=11,<19",
     "faster-whisper>=1.2.1",
     "python-docx>=1.1.0",
     "python-dotenv>=1.2.4",
