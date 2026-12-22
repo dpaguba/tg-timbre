@@ -9,7 +9,7 @@ from aiogram.exceptions import TelegramRetryAfter
 from aiogram.methods import GetMe
 
 from timbre import app
-from timbre.config import Settings
+from timbre.config import Config
 
 
 class Startup:
@@ -76,12 +76,12 @@ def startup(tmp_path, monkeypatch):
     return state
 
 
-def make_settings(data_dir) -> Settings:
-    return Settings.from_env({"BOT_TOKEN": "token", "DATA_DIR": str(data_dir), "ALLOWED_MODELS": "tiny"})
+def make_config(data_dir) -> Config:
+    return Config.from_env({"BOT_TOKEN": "token", "DATA_DIR": str(data_dir), "ALLOWED_MODELS": "tiny"})
 
 
 async def test_resumes_once_then_works_next_to_polling_and_stops_the_worker(tmp_path, startup):
-    await app.run(make_settings(tmp_path))
+    await app.run(make_config(tmp_path))
 
     assert startup.events == ["get_me", "sync_profile", "resume", "run", "poll", "stopped", "close"]
     assert set(startup.data) == {"worker", "settings_store", "allowed_models"}
@@ -89,7 +89,7 @@ async def test_resumes_once_then_works_next_to_polling_and_stops_the_worker(tmp_
 
 
 async def test_creates_the_database_on_start(tmp_path, startup):
-    await app.run(make_settings(tmp_path / "data"))
+    await app.run(make_config(tmp_path / "data"))
 
     with closing(sqlite3.connect(tmp_path / "data" / "timbre.db")) as connection:
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
@@ -100,7 +100,7 @@ async def test_logs_how_many_jobs_were_resumed(tmp_path, startup, caplog):
     startup.resumed = 3
 
     with caplog.at_level(logging.INFO, logger="timbre"):
-        await app.run(make_settings(tmp_path))
+        await app.run(make_config(tmp_path))
 
     assert "resumed 3 jobs" in [record.getMessage() for record in caplog.records]
 
@@ -109,7 +109,7 @@ async def test_stops_the_worker_when_polling_fails(tmp_path, startup):
     startup.polling_error = RuntimeError("polling broke")
 
     with pytest.raises(RuntimeError):
-        await app.run(make_settings(tmp_path))
+        await app.run(make_config(tmp_path))
 
     assert startup.events[-2:] == ["stopped", "close"]
 
@@ -125,7 +125,7 @@ async def test_deletes_left_over_audio_before_connecting(tmp_path, startup):
     (outside / "kept").write_bytes(b"kept")
     (startup.workdir / "link").symlink_to(outside)
 
-    await app.run(make_settings(tmp_path))
+    await app.run(make_config(tmp_path))
 
     assert startup.leftovers == []
     assert (tmp_path / "timbre.db").exists()

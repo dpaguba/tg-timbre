@@ -7,13 +7,13 @@ from timbre.texts import NAME, PROFILE
 
 log = logging.getLogger(__name__)
 
-LANGUAGE_CODES: dict[str, str | None] = {"en": None, "uk": "uk"}
+PROFILE_LANGUAGES: dict[str, str | None] = {"en": None, "uk": "uk"}
 
 
 async def sync_profile(bot: Bot) -> None:
     try:
         await _sync_name(bot)
-        for language, code in LANGUAGE_CODES.items():
+        for language, code in PROFILE_LANGUAGES.items():
             await _sync_descriptions(bot, PROFILE[language], code)
     except TelegramAPIError as error:
         log.warning("could not update the bot profile: %s", error)

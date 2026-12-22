@@ -25,7 +25,7 @@ class ConfigError(Exception):
 
 
 @dataclass(frozen=True)
-class Settings:
+class Config:
     token: str
     data_dir: Path
     model_dir: str | None
@@ -35,7 +35,7 @@ class Settings:
     allowed_models: tuple[str, ...]
 
     @classmethod
-    def from_env(cls, env: Mapping[str, str] = os.environ) -> "Settings":
+    def from_env(cls, env: Mapping[str, str] = os.environ) -> "Config":
         token = env.get("BOT_TOKEN")
         if not token:
             raise ConfigError(

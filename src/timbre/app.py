@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 from timbre import storage
 from timbre.chat import router
 from timbre.chat.worker import Worker
-from timbre.config import ConfigError, Settings
+from timbre.config import Config, ConfigError
 from timbre.jobs.store import JobStore
 from timbre.profile import sync_profile
 from timbre.settings.store import SettingsStore
@@ -39,18 +39,18 @@ async def wait_for_telegram(bot: Bot) -> User:
             await asyncio.sleep(flood.retry_after)
 
 
-async def run(settings: Settings) -> None:
-    bot = Bot(settings.token)
-    database = settings.data_dir / "timbre.db"
-    workdir = settings.data_dir / "work"
+async def run(config: Config) -> None:
+    bot = Bot(config.token)
+    database = config.data_dir / "timbre.db"
+    workdir = config.data_dir / "work"
     engine = WhisperEngine(
-        whisper_loader(settings.model_dir, settings.device, settings.compute_type, settings.cpu_threads)
+        whisper_loader(config.model_dir, config.device, config.compute_type, config.cpu_threads)
     )
-    worker = Worker(bot, engine, JobStore(database), settings.allowed_models, workdir=workdir)
+    worker = Worker(bot, engine, JobStore(database), config.allowed_models, workdir=workdir)
     dispatcher = Dispatcher(
         worker=worker,
         settings_store=SettingsStore(database),
-        allowed_models=settings.allowed_models,
+        allowed_models=config.allowed_models,
     )
     dispatcher.include_router(router)
     try:
@@ -58,7 +58,7 @@ async def run(settings: Settings) -> None:
         storage.init(database)
         me = await wait_for_telegram(bot)
         await sync_profile(bot)
-        log.info("running as @%s with models %s", me.username, ", ".join(settings.allowed_models))
+        log.info("running as @%s with models %s", me.username, ", ".join(config.allowed_models))
         log.info("resumed %d jobs", await worker.resume())
         processing = asyncio.create_task(worker.run())
         try:
@@ -74,7 +74,7 @@ def main() -> None:
     load_dotenv()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     try:
-        settings = Settings.from_env()
+        config = Config.from_env()
     except ConfigError as error:
         raise SystemExit(str(error)) from None
-    asyncio.run(run(settings))
+    asyncio.run(run(config))
